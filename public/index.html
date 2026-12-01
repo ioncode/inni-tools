@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сжать PDF без отправки на сервер — Inni.tools | Безопасное сжатие</title>
+  <meta name="description" content="Бесплатное и безопасное сжатие PDF прямо в вашем браузере через WebAssembly. Договоры, сканы паспортов и отчеты не загружаются в интернет и не хранятся на серверах.">
+  <link rel="canonical" href="https://inni.tools">
+  <link rel="alternate" hreflang="ru" href="https://inni.tools">
+  <link rel="alternate" hreflang="en" href="https://inni.toolsen/">
+  <link rel="alternate" hreflang="x-default" href="https://inni.tools">
+  <link rel="stylesheet" href="/styles.css">
+
+  <!-- Open Graph / Поделиться в мессенджерах -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Inni.tools">
+  <meta property="og:title" content="Сжать PDF без отправки на сервер — Inni.tools">
+  <meta property="og:description" content="Приватное сжатие PDF в браузере (WebAssembly). Файлы не покидают ваше устройство.">
+  <meta property="og:url" content="https://inni.tools">
+
+  <!-- Структурированные данные для Яндекса и Google -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Inni.tools PDF Compressor",
+    "url": "https://inni.tools",
+    "description": "Локальное сжатие и очистка метаданных PDF в браузере на базе WebAssembly без отправки файлов на сервер.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "All",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "RUB"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header>
+    <div class="container header-inner">
+      <a href="/" class="logo">Inni<span>.tools</span></a>
+      <div class="header-right">
+        <div class="privacy-badge" id="engineStatus">⏳ Загрузка WASM-ядра...</div>
+        <div class="lang-switch"><strong>RU</strong> | <a href="/en/">EN</a></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>Сжать PDF без отправки на сервер</h1>
+    <p class="subtitle">
+      Оптимизируйте вес договоров, сканов документов и презентаций прямо на вашем устройстве. Ни один байт не покидает браузер.
+    </p>
+
+    <div class="modes" id="modeSelector">
+      <button type="button" class="mode-btn" data-mode="light">Бережное</button>
+      <button type="button" class="mode-btn active" data-mode="balanced">Оптимальное</button>
+      <button type="button" class="mode-btn" data-mode="max">Максимальное</button>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-icon">📄</div>
+      <div class="dropzone-title">Перетащите PDF-файл сюда</div>
+      <div class="dropzone-hint">Обработка идет локально через WebAssembly • Без лимитов и регистрации</div>
+      <button type="button" class="btn" id="selectBtn" disabled>Выбрать файл</button>
+      <input type="file" id="fileInput" accept="application/pdf" hidden>
+    </div>
+
+    <div class="status-box" id="statusBox">
+      <div id="statusMessage">Обработка файла...</div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="stats" id="statsBlock" style="display: none;">
+        <div>Было: <strong id="origSize">0 МБ</strong></div>
+        <div>Стало: <strong id="newSize">0 МБ</strong></div>
+        <div>Экономия: <span class="stat-val" id="savedPercent">0%</span></div>
+      </div>
+      <a id="downloadBtn" class="btn btn-success" style="display: none;">Скачать сжатый PDF</a>
+    </div>
+
+    <section class="seo-section">
+      <h2>Почему локальное сжатие безопаснее облачных сервисов</h2>
+      <p>
+        Обычные онлайн-компрессоры загружают ваши файлы на удаленный сервер, обрабатывают их и хранят во временных папках. Для договоров с персональными данными, финансовых отчетов, смет и сканов паспортов это создает риск утечки.
+      </p>
+      <p>
+        <strong>Inni.tools</strong> работает иначе: при открытии страницы в браузер загружается компактный модуль WebAssembly, который сжимает структуру PDF и удаляет лишние метаданные полностью автономно — вы можете даже отключить интернет после загрузки страницы.
+      </p>
+
+      <h2>Частые вопросы</h2>
+      <div class="faq-item">
+        <h3>Куда загружаются мои PDF-файлы?</h3>
+        <p>Никуда. Файлы читаются в оперативной памяти вашего браузера и никуда не передаются по сети. Вы можете убедиться в этом, открыв вкладку Network в инструментах разработчика (F12).</p>
+      </div>
+      <div class="faq-item">
+        <h3>Сохраняется ли качество текста и печатей?</h3>
+        <p>Да. Оптимизация убирает дублирующиеся потоки, неиспользуемые шрифты, скрытые метаданные и историю правок, сохраняя четкость текста, подписей и печатей.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      Inni.tools — приватные браузерные утилиты без серверной обработки
+    </div>
+  </footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
