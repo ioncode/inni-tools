@@ -32,3 +32,19 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Compiled WASM artifacts (built automatically in GitHub Actions)
+public/wasm/
+public/wasm_exec.js
+*.wasm
+
+# Go local binaries
+wasm-core/pdf
+wasm-core/pdf.exe
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
