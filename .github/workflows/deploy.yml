@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p ../public/wasm
           GOOS=js GOARCH=wasm garble -tiny -literals -seed=random build -ldflags="-s -w" -o ../public/wasm/pdf_raw.wasm ./cmd/pdf
-          wasm-opt -Oz --strip-debug --strip-producers --vacuum ../public/wasm/pdf_raw.wasm -o ../public/wasm/pdf.wasm
+          wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --strip-debug --strip-producers --vacuum ../public/wasm/pdf_raw.wasm -o ../public/wasm/pdf.wasm
           rm ../public/wasm/pdf_raw.wasm
 
       - name: Copy Go wasm_exec.js
