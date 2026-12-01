@@ -28,7 +28,7 @@ jobs:
       - name: Setup Go 1.26.1
         uses: actions/setup-go@v7
         with:
-          go-version: '1.26.1'
+          go-version: '1.27.x'
           cache: true
           cache-dependency-path: wasm-core/go.sum
 
