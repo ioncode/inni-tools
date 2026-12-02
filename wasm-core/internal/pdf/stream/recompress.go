@@ -70,12 +70,12 @@ func RecompressFlate(ctx *model.Context, ref types.IndirectRef) (savedBytes int6
 	rawBytes := buf.Bytes()
 	sd.Raw = rawBytes
 	sd.Content = nil
+	sd.StreamOffset = 0
+	sd.StreamLengthObjNr = nil
 	sd.FilterPipeline = nil
 	streamLen := int64(len(rawBytes))
 	sd.StreamLength = &streamLen
 	sd.InsertInt(keyLength, len(rawBytes))
-	sd.InsertName(keyFilter, filter.Flate)
-	sd.Delete(keyDecodeParms)
 
 	if origLen > 0 {
 		return origLen - newLen, nil

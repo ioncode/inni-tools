@@ -157,10 +157,13 @@ func processStream(ctx *model.Context, objNr int, sd *types.StreamDict, opts Opt
 	rawBytes := jpegBuf.Bytes()
 	sd.Raw = rawBytes
 	sd.Content = nil
+	sd.StreamOffset = 0
+	sd.StreamLengthObjNr = nil
 	sd.FilterPipeline = nil
 	streamLen := int64(len(rawBytes))
 	sd.StreamLength = &streamLen
 	sd.InsertInt(keyLength, len(rawBytes))
+
 	sd.InsertInt(keyWidth, newBounds.Dx())
 	sd.InsertInt(keyHeight, newBounds.Dy())
 	sd.InsertInt(keyBitsPerComponent, defaultBitsPerComponent)
