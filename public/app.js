@@ -12,6 +12,7 @@ const newSizeEl = document.getElementById('newSize');
 const savedPercentEl = document.getElementById('savedPercent');
 const downloadBtn = document.getElementById('downloadBtn');
 const modeButtons = document.querySelectorAll('.mode-btn');
+const detailedStatsEl = document.getElementById('detailedStats');
 
 let currentFileName = 'document.pdf';
 let currentBlobUrl = null;
@@ -51,7 +52,7 @@ function setProgress(percent, stageKey) {
 const worker = new Worker('/worker.js');
 
 worker.onmessage = (e) => {
-  const { type, bytes, originalSize, newSize, stage, percent, code, details } = e.data;
+  const { type, bytes, originalSize, newSize, stats, stage, percent, code, details } = e.data;
 
   if (type === 'READY') {
     engineStatus.textContent = t('engineReady');
@@ -70,6 +71,7 @@ worker.onmessage = (e) => {
     statsBlock.style.display = 'none';
     downloadBtn.style.display = 'none';
     statusMessage.innerHTML = `<span style="color: #ef4444;">${tError(code, details)}</span>`;
+    detailedStatsEl.style.display = 'none';
   }
 
   if (type === 'DONE') {
@@ -93,6 +95,7 @@ worker.onmessage = (e) => {
 
     setProgress(100, 'done');
     statsBlock.style.display = 'flex';
+    renderDetailedStats(stats);
 
     downloadBtn.href = currentBlobUrl;
     downloadBtn.download = currentFileName.replace(/\.pdf$/i, '') + '_inni.pdf';
@@ -106,6 +109,58 @@ function formatBytes(bytes) {
   const sizes = t('sizes');
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function renderDetailedStats(stats) {
+  if (!stats) {
+    detailedStatsEl.style.display = 'none';
+    return;
+  }
+
+  const r = t('statsReport');
+  const formatSaved = (bytes) => (bytes > 0 ? `-${formatBytes(bytes)}` : '0 Б');
+
+  const cards = [
+    {
+      title: r.imagesTitle,
+      saved: formatSaved(stats.images?.savedBytes || 0),
+      meta: r.imagesMeta(
+        stats.images?.found || 0,
+        stats.images?.compressed || 0,
+        stats.images?.resized || 0
+      ),
+    },
+    {
+      title: r.fontsTitle,
+      saved: formatSaved(stats.fonts?.savedBytes || 0),
+      meta: r.fontsMeta(stats.fonts?.optimized || 0),
+    },
+    {
+      title: r.docTitle,
+      saved: formatSaved(stats.document?.streamsSavedBytes || 0),
+      meta: `${r.pages(stats.pages || 0)} • ${r.docMeta(stats.document || {})}`,
+    },
+  ];
+
+  let html = cards
+    .map(
+      (c) => `
+      <div class="stat-card">
+        <div class="stat-card-header">
+          <span>${c.title}</span>
+          <span class="stat-card-saved">${c.saved}</span>
+        </div>
+        <div class="stat-card-meta">${c.meta}</div>
+      </div>`
+    )
+    .join('');
+
+  if (stats.totalErrors > 0) {
+    html += `<div class="stat-warning">⚠️ ${r.errorsWarning(stats.totalErrors)}</div>`;
+  }
+
+  detailedStatsEl.innerHTML = html;
+  detailedStatsEl.style.display = 'grid';
 }
 
 async function handleFile(file) {
@@ -127,6 +182,7 @@ async function handleFile(file) {
   statusBox.classList.add('visible');
   statsBlock.style.display = 'none';
   downloadBtn.style.display = 'none';
+  detailedStatsEl.style.display = 'none';
   setProgress(10, 'loadingFile');
 
   const arrayBuffer = await file.arrayBuffer();
