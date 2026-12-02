@@ -77,6 +77,10 @@ func RecompressFlate(ctx *model.Context, ref types.IndirectRef) (savedBytes int6
 	sd.StreamLength = &streamLen
 	sd.InsertInt(keyLength, len(rawBytes))
 
+	if entry, ok := ctx.XRefTable.Table[ref.ObjectNumber.Value()]; ok && entry != nil {
+		entry.Object = *sd
+	}
+
 	if origLen > 0 {
 		return origLen - newLen, nil
 	}

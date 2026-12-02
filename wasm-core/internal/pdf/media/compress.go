@@ -172,6 +172,10 @@ func processStream(ctx *model.Context, objNr int, sd *types.StreamDict, opts Opt
 	sd.Delete(keyDecodeParms)
 	sd.Delete(keyDecode)
 
+	if entry, ok := ctx.XRefTable.Table[objNr]; ok && entry != nil {
+		entry.Object = *sd
+	}
+
 	if origLen > 0 {
 		return origLen - newLen, wasResized, nil
 	}
