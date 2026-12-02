@@ -3,7 +3,6 @@ importScripts('/wasm_exec.js');
 let wasmReady = false;
 const go = new Go();
 
-// Колбэк для получения этапов прогресса прямо из Go
 self.onInniProgress = (stage, percent) => {
   self.postMessage({ type: 'PROGRESS', stage, percent });
 };
@@ -42,6 +41,7 @@ self.onmessage = (e) => {
           originalSize: res.originalSize,
           newSize: res.newSize,
           mode: res.mode,
+          stats: res.stats,
         },
         [res.data.buffer]
       );

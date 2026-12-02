@@ -301,3 +301,49 @@ footer {
   color: var(--text-muted);
   font-size: 0.875rem;
 }
+
+.detailed-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+  text-align: left;
+}
+
+.stat-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.stat-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.stat-card-saved {
+  color: var(--success);
+  font-weight: 700;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.stat-card-meta {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.stat-warning {
+  grid-column: 1 / -1;
+  color: #fbbf24;
+  font-size: 0.8rem;
+  text-align: center;
+  padding-top: 2px;
+}

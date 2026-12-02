@@ -20,6 +20,27 @@ const I18N = {
       PROCESS_FAILED: 'Ошибка обработки PDF',
       UNKNOWN: 'Неизвестная ошибка',
     },
+    statsReport: {
+      pages: (n) => `Страниц: ${n}`,
+      imagesTitle: 'Изображения',
+      imagesMeta: (found, compressed, resized) =>
+        found === 0
+          ? 'Изображения не найдены'
+          : `Найдено: ${found} • Сжато: ${compressed} • Уменьшено: ${resized}`,
+      fontsTitle: 'Шрифты',
+      fontsMeta: (opt) =>
+        opt === 0 ? 'Без изменений' : `Оптимизировано потоков: ${opt}`,
+      docTitle: 'Структура и метаданные',
+      docMeta: (d) => {
+        const items = [];
+        if (d.metadataRemoved) items.push('метаданные');
+        if (d.thumbnailsRemoved > 0) items.push(`миниатюры (${d.thumbnailsRemoved})`);
+        if (d.attachmentsRemoved > 0) items.push(`вложения (${d.attachmentsRemoved})`);
+        if (d.privateDataRemoved > 0) items.push('данные редакторов');
+        return items.length > 0 ? `Удалено: ${items.join(', ')}` : 'Векторные потоки пережаты';
+      },
+      errorsWarning: (n) => `Пропущено нестандартных объектов: ${n}`,
+    },
   },
   en: {
     engineLoading: '⏳ Loading WASM core...',
@@ -41,6 +62,27 @@ const I18N = {
       NO_FILE: 'No file provided',
       PROCESS_FAILED: 'Failed to process PDF',
       UNKNOWN: 'Unknown error',
+    },
+    statsReport: {
+      pages: (n) => `Pages: ${n}`,
+      imagesTitle: 'Images',
+      imagesMeta: (found, compressed, resized) =>
+        found === 0
+          ? 'No images found'
+          : `Found: ${found} • Compressed: ${compressed} • Resized: ${resized}`,
+      fontsTitle: 'Fonts',
+      fontsMeta: (opt) =>
+        opt === 0 ? 'No changes' : `Streams optimized: ${opt}`,
+      docTitle: 'Structure & Metadata',
+      docMeta: (d) => {
+        const items = [];
+        if (d.metadataRemoved) items.push('metadata');
+        if (d.thumbnailsRemoved > 0) items.push(`thumbnails (${d.thumbnailsRemoved})`);
+        if (d.attachmentsRemoved > 0) items.push(`attachments (${d.attachmentsRemoved})`);
+        if (d.privateDataRemoved > 0) items.push('app data');
+        return items.length > 0 ? `Removed: ${items.join(', ')}` : 'Vector streams recompressed';
+      },
+      errorsWarning: (n) => `Skipped non-standard objects: ${n}`,
     },
   },
 };
