@@ -118,7 +118,7 @@ function renderDetailedStats(stats) {
   }
 
   const r = t('statsReport');
-  const formatSaved = (bytes) => (bytes > 0 ? `-${formatBytes(bytes)}` : '0 Б');
+  const formatSaved = (bytes) => (bytes > 0 ? `-${formatBytes(bytes)}` : formatBytes(0));
 
   const cards = [
     {
