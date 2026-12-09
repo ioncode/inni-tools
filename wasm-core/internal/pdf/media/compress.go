@@ -6,29 +6,26 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
-// Options задаёт параметры оптимизации растровых изображений в PDF-документе.
+// Options задаёт параметры оптимизации растровых изображений в PDF.
 type Options struct {
-	Enabled     bool // Включена ли оптимизация растровых изображений
-	MaxDim      int  // Максимальная длина большей стороны изображения в пикселях (0 — не уменьшать)
-	JPEGQuality int  // Качество сжатия JPEG от 1 до 100 (по умолчанию 75)
+	Enabled     bool // Включена ли оптимизация
+	MaxDim      int  // Максимальная длина стороны в пикселях (0 — без изменений)
+	JPEGQuality int  // Качество JPEG (1–100)
 }
 
-// Compress находит в контексте PDF все растровые XObject Image (исключая защищённые маски SMask/Mask),
-// декодирует их, при необходимости уменьшает разрешение и пережимает в JPEG.
+// Compress выполняет поиск растровых XObject Image в контексте PDF и пережимает их с учетом настроек Options.
 func Compress(ctx *model.Context, opts Options) Stats {
 	var stats Stats
-
 	if !opts.Enabled || ctx == nil || ctx.XRefTable == nil {
+		if ctx == nil || ctx.XRefTable == nil {
+			stats.recordError()
+		}
 		return stats
 	}
 
 	xRefTable := ctx.XRefTable
-
-	// Шаг 1: Собираем номера объектов всех масок (SMask / Mask), чтобы не повредить прозрачность.
-	protectedMasks := collectMaskObjectNumbers(xRefTable)
-
-	// Шаг 2: Получаем детерминированный список изображений-кандидатов.
-	candidates := findImageCandidates(xRefTable, protectedMasks)
+	maskRefCounts := collectMaskRefCounts(xRefTable)
+	candidates := findImageCandidates(xRefTable, maskRefCounts)
 	stats.TotalFound = len(candidates)
 
 	encOpts := encodeOptions{
@@ -36,44 +33,61 @@ func Compress(ctx *model.Context, opts Options) Stats {
 		Quality: opts.JPEGQuality,
 	}
 
-	// Шаг 3: Обрабатываем каждое изображение.
 	for _, cand := range candidates {
-		oldSize := len(cand.sd.Raw)
-
-		// Пропускаем совсем крошечные потоки (менее 1 КБ) — пережатие в JPEG редко уменьшает их размер.
-		if oldSize > 0 && oldSize < 1024 {
+		pair, hasSMask, err := resolveSMaskPair(xRefTable, cand, maskRefCounts)
+		if err != nil {
 			stats.recordSkip()
 			continue
 		}
-
-		img, err := decodeStreamToImage(xRefTable, cand.sd)
-		if err != nil {
-			// Пропускаем изображения с прозрачностью или инвертированным /Decode без подсчёта как критической ошибки.
-			if isSkippableError(err) {
-				stats.recordSkip()
-				continue
-			}
-			stats.recordError()
+		if hasSMask {
+			compressImageWithSMask(xRefTable, pair, encOpts, &stats)
 			continue
 		}
-
-		jpegData, newW, newH, wasResized, err := transformAndEncodeJPEG(img, encOpts)
-		if err != nil {
-			stats.recordError()
-			continue
-		}
-
-		// Заменяем поток только если он стал легче или был уменьшен по разрешению.
-		if oldSize > 0 && len(jpegData) >= oldSize && !wasResized {
-			stats.recordSkip()
-			continue
-		}
-
-		replaceWithJPEG(xRefTable, cand.objNr, cand.sd, jpegData, newW, newH)
-		stats.recordSuccess(oldSize, len(jpegData), wasResized)
+		compressSingleImage(xRefTable, cand, encOpts, &stats)
 	}
 
 	return stats
+}
+
+// compressSingleImage обрабатывает одиночное изображение без мягкой маски прозрачности.
+func compressSingleImage(
+	xRefTable *model.XRefTable,
+	cand imageCandidate,
+	opts encodeOptions,
+	stats *Stats,
+) {
+	oldSize := len(cand.sd.Raw)
+
+	// Пропускаем совсем крошечные потоки (менее 1 КБ) — пережатие в JPEG редко уменьшает их размер.
+	if oldSize > 0 && oldSize < 1024 {
+		stats.recordSkip()
+		return
+	}
+
+	img, err := decodeStreamToImage(xRefTable, cand.sd)
+	if err != nil {
+		if isSkippableError(err) {
+			stats.recordSkip()
+			return
+		}
+		stats.recordError()
+		return
+	}
+
+	jpegData, newW, newH, wasResized, err := transformAndEncodeJPEG(img, opts)
+	if err != nil {
+		stats.recordError()
+		return
+	}
+
+	// Заменяем поток только если он стал легче или был уменьшен по разрешению.
+	if oldSize > 0 && len(jpegData) >= oldSize && !wasResized {
+		stats.recordSkip()
+		return
+	}
+
+	replaceWithJPEG(xRefTable, cand.objNr, cand.sd, jpegData, newW, newH, "DeviceRGB")
+	stats.recordSuccess(oldSize, len(jpegData), wasResized)
 }
 
 // isSkippableError определяет ошибки, которые являются штатным пропуском неподдерживаемых

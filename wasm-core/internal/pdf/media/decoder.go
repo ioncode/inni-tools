@@ -14,8 +14,10 @@ import (
 )
 
 // decodeStreamToImage проверяет валидность заголовков/параметров изображения и декодирует поток в image.Image.
+// Изображения с мягкой альфа-маской (/SMask) допускаются к декодированию для синхронного сжатия пары,
+// тогда как битовые маски (ImageMask) и жёсткие цветовые ключи (/Mask) отклоняются.
 func decodeStreamToImage(xRefTable *model.XRefTable, sd *types.StreamDict) (image.Image, error) {
-	if hasTransparencyMask(sd) {
+	if isUnsupportedMask(sd) {
 		return nil, ErrHasTransparencyMask
 	}
 
@@ -23,31 +25,19 @@ func decodeStreamToImage(xRefTable *model.XRefTable, sd *types.StreamDict) (imag
 		return nil, err
 	}
 
-	cs, err := resolveColorSpace(xRefTable, sd)
-	if err != nil {
-		return nil, err
+	if _, err := raw.ResolveColorSpace(xRefTable, sd); err != nil {
+		return nil, wrapImageError(err)
 	}
 
-	// Если поток уже закодирован как DCTDecode (JPEG), распаковываем его напрямую,
-	// предварительно провалидировав заголовок и избежав повторного декодирования фильтров pdfcpu.
 	if isDCTEncoded(sd) {
 		return decodeDCTStream(sd)
 	}
 
-	// Декодируем фильтры потока (FlateDecode, LZWDecode, ASCII85Decode и т.д.).
 	if err := sd.Decode(); err != nil {
 		return nil, fmt.Errorf("media: failed to decode stream filters: %w", err)
 	}
 
-	deps := raw.DecodeDeps{
-		ResolveColorSpace: func(obj types.Object) (pixel.ColorSpace, error) {
-			return parseColorSpaceObject(xRefTable, obj)
-		},
-		Dereference: xRefTable.Dereference,
-		ConvertCMYK: convertCMYKToRGBA,
-	}
-
-	img, err := raw.DecodeRawImage(sd, cs, deps)
+	img, err := raw.DecodeRawImage(xRefTable, sd, convertCMYKToRGBA)
 	if err != nil {
 		return nil, wrapImageError(err)
 	}
@@ -55,7 +45,54 @@ func decodeStreamToImage(xRefTable *model.XRefTable, sd *types.StreamDict) (imag
 	return img, nil
 }
 
-// isDCTEncoded проверяет, является ли единственный или финальный фильтр потока DCTDecode (JPEG).
+// decodeSMaskToGray декодирует поток мягкой маски прозрачности (/SMask) в оттенки серого (*image.Gray).
+func decodeSMaskToGray(xRefTable *model.XRefTable, sd *types.StreamDict) (*image.Gray, error) {
+	if sd == nil {
+		return nil, ErrInvalidImageHeader
+	}
+
+	if err := validateDecodeArray(sd); err != nil {
+		return nil, err
+	}
+
+	cs, err := raw.ResolveColorSpace(xRefTable, sd)
+	if err != nil {
+		return nil, wrapImageError(err)
+	}
+	if cs != pixel.SpaceGray {
+		return nil, fmt.Errorf("%w: SMask must use DeviceGray, got %s", ErrUnsupportedColorSpace, cs)
+	}
+
+	var img image.Image
+	if isDCTEncoded(sd) {
+		img, err = decodeDCTStream(sd)
+	} else {
+		if decErr := sd.Decode(); decErr != nil {
+			return nil, fmt.Errorf("media: failed to decode SMask stream filters: %w", decErr)
+		}
+		img, err = raw.DecodeRawImage(xRefTable, sd, convertCMYKToRGBA)
+		err = wrapImageError(err)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if grayImg, ok := img.(*image.Gray); ok {
+		return grayImg, nil
+	}
+
+	// Если DCTDecode декодировался в YCbCr или иной формат, конвертируем в *image.Gray.
+	bounds := img.Bounds()
+	grayDst := image.NewGray(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			grayDst.Set(x-bounds.Min.X, y-bounds.Min.Y, img.At(x, y))
+		}
+	}
+	return grayDst, nil
+}
+
+// isDCTEncoded проверяет, является ли единственный фильтр потока DCTDecode (JPEG).
 func isDCTEncoded(sd *types.StreamDict) bool {
 	if sd == nil || len(sd.FilterPipeline) == 0 {
 		return false
@@ -81,7 +118,7 @@ func decodeDCTStream(sd *types.StreamDict) (image.Image, error) {
 	return img, nil
 }
 
-// convertCMYKToRGBA конвертирует массив сырых CMYK-байтов в image.RGBA с базовой формулой субтрактивного смешения.
+// convertCMYKToRGBA конвертирует массив сырых CMYK-байтов в image.RGBA по формуле субтрактивного смешения.
 func convertCMYKToRGBA(data []byte, width, height int) (*image.RGBA, error) {
 	if !pixel.HasEnoughBytes(len(data), width, height, 4) {
 		return nil, raw.ErrTruncatedData

@@ -1,21 +1,13 @@
 package raw
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
 
 	"github.com/ioncode/inni-tools/internal/pdf/media/pixel"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
-)
-
-var (
-	// ErrInvalidIndexed возвращается при некорректной структуре массива /Indexed.
-	ErrInvalidIndexed = errors.New("raw: invalid Indexed ColorSpace definition")
-
-	// ErrInvalidHival возвращается, если максимальный индекс палитры hival выходит за пределы 0..255.
-	ErrInvalidHival = errors.New("raw: Indexed hival out of valid range [0..255]")
 )
 
 // IndexedPalette хранит декодированную палитру цветов в формате RGBA.
@@ -24,7 +16,6 @@ type IndexedPalette struct {
 }
 
 // Lookup возвращает цвет из палитры по индексу пикселя.
-// Если индекс превышает hival (выходит за пределы палитры), возвращается прозрачный чёрный цвет.
 func (p IndexedPalette) Lookup(idx byte) color.RGBA {
 	if int(idx) < len(p.Colors) {
 		return p.Colors[idx]
@@ -35,12 +26,11 @@ func (p IndexedPalette) Lookup(idx byte) color.RGBA {
 // ParseIndexedPalette разбирает массив [/Indexed base hival lookup], валидирует hival (0..255)
 // и декодирует таблицу цветов в слайс color.RGBA.
 func ParseIndexedPalette(
+	xRefTable *model.XRefTable,
 	rawCS types.Object,
-	deref func(types.Object) (types.Object, error),
-	resolveBaseCS func(types.Object) (pixel.ColorSpace, error),
 	convertCMYK func([]byte, int, int) (*image.RGBA, error),
 ) (IndexedPalette, error) {
-	resolvedCS, err := deref(rawCS)
+	resolvedCS, err := xRefTable.Dereference(rawCS)
 	if err != nil {
 		return IndexedPalette{}, fmt.Errorf("%w: failed to dereference ColorSpace: %v", ErrInvalidIndexed, err)
 	}
@@ -50,12 +40,12 @@ func ParseIndexedPalette(
 		return IndexedPalette{}, fmt.Errorf("%w: expected array of at least 4 elements", ErrInvalidIndexed)
 	}
 
-	baseSpace, err := resolveBaseCS(arr[1])
+	baseSpace, err := ParseColorSpaceObject(xRefTable, arr[1])
 	if err != nil {
 		return IndexedPalette{}, fmt.Errorf("%w: invalid base color space: %v", ErrInvalidIndexed, err)
 	}
 
-	hivalObj, err := deref(arr[2])
+	hivalObj, err := xRefTable.Dereference(arr[2])
 	if err != nil {
 		return IndexedPalette{}, fmt.Errorf("%w: failed to dereference hival: %v", ErrInvalidIndexed, err)
 	}
@@ -70,13 +60,12 @@ func ParseIndexedPalette(
 		return IndexedPalette{}, fmt.Errorf("%w: got %d", ErrInvalidHival, hival)
 	}
 
-	entryCount := hival + 1
-	lookupBytes, err := extractLookupBytes(arr[3], deref)
+	lookupBytes, err := extractLookupBytes(xRefTable, arr[3])
 	if err != nil {
 		return IndexedPalette{}, err
 	}
 
-	colors, err := buildPaletteColors(baseSpace, entryCount, lookupBytes, convertCMYK)
+	colors, err := buildPaletteColors(baseSpace, hival+1, lookupBytes, convertCMYK)
 	if err != nil {
 		return IndexedPalette{}, err
 	}
@@ -85,28 +74,24 @@ func ParseIndexedPalette(
 }
 
 // extractLookupBytes извлекает сырые байты таблицы цветов из StreamDict или StringLiteral / HexLiteral.
-func extractLookupBytes(
-	lookupObj types.Object,
-	deref func(types.Object) (types.Object, error),
-) ([]byte, error) {
-	resolved, err := deref(lookupObj)
+func extractLookupBytes(xRefTable *model.XRefTable, lookupObj types.Object) ([]byte, error) {
+	resolved, err := xRefTable.Dereference(lookupObj)
 	if err != nil {
 		return nil, fmt.Errorf("%w: failed to dereference lookup table: %v", ErrInvalidIndexed, err)
 	}
 
-	switch v := resolved.(type) {
-	case types.StreamDict:
-		if err := v.Decode(); err != nil {
+	if sd, ok := extractProfileStreamDict(resolved); ok {
+		if err := sd.Decode(); err != nil {
 			return nil, fmt.Errorf("%w: failed to decode lookup stream: %v", ErrInvalidIndexed, err)
 		}
-		return v.Content, nil
+		return sd.Content, nil
+	}
 
+	switch v := resolved.(type) {
 	case types.StringLiteral:
 		return types.Unescape(v.Value())
-
 	case types.HexLiteral:
 		return v.Bytes()
-
 	default:
 		return nil, fmt.Errorf("%w: unsupported lookup object type %T", ErrInvalidIndexed, resolved)
 	}
@@ -143,6 +128,9 @@ func buildPaletteColors(
 	case pixel.SpaceCMYK:
 		if !pixel.HasEnoughBytes(len(data), entryCount, 1, 4) {
 			return nil, fmt.Errorf("%w: truncated CMYK palette data (need %d, got %d)", ErrTruncatedData, entryCount*4, len(data))
+		}
+		if convertCMYK == nil {
+			return nil, fmt.Errorf("%w: missing ConvertCMYK dependency for CMYK palette", ErrInvalidIndexed)
 		}
 		rgbaImg, err := convertCMYK(data[:entryCount*4], entryCount, 1)
 		if err != nil {

@@ -42,6 +42,9 @@ func wrapImageError(err error) error {
 		errors.Is(err, raw.ErrMissingColorSpace):
 		return fmt.Errorf("%w: %v", ErrInvalidImageHeader, err)
 
+	case errors.Is(err, raw.ErrUnsupportedColorSpace):
+		return fmt.Errorf("%w: %v", ErrUnsupportedColorSpace, err)
+
 	case errors.Is(err, raw.ErrUnsupportedBPC):
 		return fmt.Errorf("%w: %v", ErrUnsupportedBitsPerComponent, err)
 
