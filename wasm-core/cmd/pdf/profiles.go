@@ -79,9 +79,9 @@ func configureByMode(mode string) (*model.Configuration, error) {
 	isLight := mode == ModeLight
 
 	conf.ValidationMode = model.ValidationRelaxed
-	conf.Optimize = false
-	conf.OptimizeResourceDicts = false
-	conf.OptimizeDuplicateContentStreams = false
+	conf.Optimize = true
+	conf.OptimizeResourceDicts = !isLight
+	conf.OptimizeDuplicateContentStreams = mode == ModeMax
 	conf.WriteObjectStream = !isLight
 	conf.WriteXRefStream = !isLight
 
