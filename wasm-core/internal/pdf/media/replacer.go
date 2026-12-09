@@ -10,6 +10,11 @@ import (
 func replaceWithJPEG(xRefTable *model.XRefTable, objNr int, sd *types.StreamDict, jpegData []byte, width, height int) {
 	sd.Raw = jpegData
 	sd.Content = nil
+	sd.StreamOffset = 0
+	sd.StreamLengthObjNr = nil
+
+	streamLen := int64(len(jpegData))
+	sd.StreamLength = &streamLen
 
 	// Обновляем обязательные геометрические и цветовые характеристики потока.
 	sd.Insert("Width", types.Integer(width))
