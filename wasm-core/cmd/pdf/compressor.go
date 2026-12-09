@@ -53,22 +53,22 @@ func compressPDF(
 		return nil, report, err
 	}
 
-	onProgress(StageOptimizing, 50)
-	if err := api.OptimizeContext(ctx, pdfCtx); err != nil {
-		return nil, report, err
-	}
-
 	report.Pages = pdfCtx.PageCount
 	prof := getProfile(mode)
 
 	onProgress(StageOptimizing, 55)
-	report.Document = document.Optimize(pdfCtx, prof.Document)
+	report.Media = media.Compress(pdfCtx, prof.Media)
 
 	onProgress(StageOptimizing, 62)
 	report.Fonts = fonts.Optimize(pdfCtx, prof.Fonts)
 
 	onProgress(StageOptimizing, 70)
-	report.Media = media.Compress(pdfCtx, prof.Media)
+	report.Document = document.Optimize(pdfCtx, prof.Document)
+
+	onProgress(StageOptimizing, 78)
+	if err := api.OptimizeContext(ctx, pdfCtx); err != nil {
+		return nil, report, err
+	}
 
 	report.TotalErrors = report.Document.Errors + report.Fonts.Errors + report.Media.Errors
 
