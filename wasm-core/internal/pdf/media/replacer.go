@@ -34,8 +34,8 @@ func replaceWithFlateGray(
 	writeStreamBytes(xRefTable, objNr, sd, flateData, width, height, "DeviceGray", "FlateDecode")
 }
 
-// writeStreamBytes записывает новые сжатые данные в StreamDict, сбрасывает смещения/ссылки на длину
-// и синхронизирует объект в XRefTable.
+// writeStreamBytes записывает уже закодированные байты в StreamDict, сбрасывает FilterPipeline в nil
+// (чтобы pdfcpu не перекодировал sd.Raw повторно при записи PDF) и синхронизирует объект в XRefTable.
 func writeStreamBytes(
 	xRefTable *model.XRefTable,
 	objNr int,
@@ -49,6 +49,7 @@ func writeStreamBytes(
 	sd.Content = nil
 	sd.StreamOffset = 0
 	sd.StreamLengthObjNr = nil
+	sd.FilterPipeline = nil
 
 	streamLen := int64(len(data))
 	sd.StreamLength = &streamLen
@@ -60,9 +61,6 @@ func writeStreamBytes(
 	sd.Insert("Length", types.Integer(len(data)))
 
 	sd.Insert("Filter", types.Name(filterName))
-	sd.FilterPipeline = []types.PDFFilter{
-		{Name: filterName},
-	}
 
 	delete(sd.Dict, "DecodeParms")
 	delete(sd.Dict, "Decode")
