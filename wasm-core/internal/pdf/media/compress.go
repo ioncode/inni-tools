@@ -34,6 +34,7 @@ func Compress(ctx *model.Context, opts Options) Stats {
 
 	candidates := make([]pipeline.Candidate, len(rawCandidates))
 	for i, c := range rawCandidates {
+		fmt.Printf("[MEDIA DEBUG] obj#%d: RawLen=%d Dict=%v\n", c.objNr, len(c.sd.Raw), c.sd.Dict)
 		candidates[i] = pipeline.Candidate{ObjNr: c.objNr, SD: c.sd}
 	}
 
@@ -59,6 +60,10 @@ func Compress(ctx *model.Context, opts Options) Stats {
 	pipeline.Run(xRefTable, candidates, func(cand pipeline.Candidate) (*pipeline.SMaskPair, bool, error) {
 		return resolveSMaskPair(xRefTable, cand, maskRefCounts)
 	}, cfg, hooks)
+
+	for _, c := range rawCandidates {
+		fmt.Printf("[MEDIA AFTER] obj#%d: RawLen=%d Dict=%v\n", c.objNr, len(c.sd.Raw), c.sd.Dict)
+	}
 
 	return stats
 }
