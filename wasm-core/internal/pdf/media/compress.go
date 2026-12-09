@@ -2,8 +2,12 @@ package media
 
 import (
 	"errors"
+	"fmt"
+	"image"
 
+	"github.com/ioncode/inni-tools/internal/pdf/media/pipeline"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
 // Options задаёт параметры оптимизации растровых изображений в PDF.
@@ -13,7 +17,7 @@ type Options struct {
 	JPEGQuality int  // Качество JPEG (1–100)
 }
 
-// Compress выполняет поиск растровых XObject Image в контексте PDF и пережимает их с учетом настроек Options.
+// Compress находит растровые XObject Image в контексте PDF и пережимает их через конвейер pipeline.
 func Compress(ctx *model.Context, opts Options) Stats {
 	var stats Stats
 	if !opts.Enabled || ctx == nil || ctx.XRefTable == nil {
@@ -25,76 +29,99 @@ func Compress(ctx *model.Context, opts Options) Stats {
 
 	xRefTable := ctx.XRefTable
 	maskRefCounts := collectMaskRefCounts(xRefTable)
-	candidates := findImageCandidates(xRefTable, maskRefCounts)
-	stats.TotalFound = len(candidates)
+	rawCandidates := findImageCandidates(xRefTable, maskRefCounts)
+	stats.TotalFound = len(rawCandidates)
 
-	encOpts := encodeOptions{
-		MaxDim:  opts.MaxDim,
-		Quality: opts.JPEGQuality,
+	candidates := make([]pipeline.Candidate, len(rawCandidates))
+	for i, c := range rawCandidates {
+		candidates[i] = pipeline.Candidate{ObjNr: c.objNr, SD: c.sd}
 	}
 
-	for _, cand := range candidates {
-		pair, hasSMask, err := resolveSMaskPair(xRefTable, cand, maskRefCounts)
-		if err != nil {
-			stats.recordSkip()
-			continue
-		}
-		if hasSMask {
-			compressImageWithSMask(xRefTable, pair, encOpts, &stats)
-			continue
-		}
-		compressSingleImage(xRefTable, cand, encOpts, &stats)
+	cfg := pipeline.EncodeConfig{
+		MaxDim:      opts.MaxDim,
+		JPEGQuality: opts.JPEGQuality,
 	}
+
+	hooks := pipeline.Hooks{
+		ValidateImage: validateImageStream,
+		ValidateSMask: validateDecodeArray,
+		IsSkippable:   isSkippableError,
+		EncodeJPEG: func(img image.Image, c pipeline.EncodeConfig) ([]byte, int, int, bool, error) {
+			return transformAndEncodeJPEG(img, encodeOptions{MaxDim: c.MaxDim, Quality: c.JPEGQuality})
+		},
+		ReplaceJPEG:   replaceWithJPEG,
+		ReplaceFlate:  replaceWithFlateGray,
+		RecordSuccess: stats.recordSuccess,
+		RecordSkip:    stats.recordSkip,
+		RecordError:   stats.recordError,
+	}
+
+	pipeline.Run(xRefTable, candidates, func(cand pipeline.Candidate) (*pipeline.SMaskPair, bool, error) {
+		return resolveSMaskPair(xRefTable, cand, maskRefCounts)
+	}, cfg, hooks)
 
 	return stats
 }
 
-// compressSingleImage обрабатывает одиночное изображение без мягкой маски прозрачности.
-func compressSingleImage(
-	xRefTable *model.XRefTable,
-	cand imageCandidate,
-	opts encodeOptions,
-	stats *Stats,
-) {
-	oldSize := len(cand.sd.Raw)
-
-	// Пропускаем совсем крошечные потоки (менее 1 КБ) — пережатие в JPEG редко уменьшает их размер.
-	if oldSize > 0 && oldSize < 1024 {
-		stats.recordSkip()
-		return
+func validateImageStream(sd *types.StreamDict) error {
+	if isUnsupportedMask(sd) {
+		return ErrHasTransparencyMask
 	}
-
-	img, err := decodeStreamToImage(xRefTable, cand.sd)
-	if err != nil {
-		if isSkippableError(err) {
-			stats.recordSkip()
-			return
-		}
-		stats.recordError()
-		return
-	}
-
-	jpegData, newW, newH, wasResized, err := transformAndEncodeJPEG(img, opts)
-	if err != nil {
-		stats.recordError()
-		return
-	}
-
-	// Заменяем поток только если он стал легче или был уменьшен по разрешению.
-	if oldSize > 0 && len(jpegData) >= oldSize && !wasResized {
-		stats.recordSkip()
-		return
-	}
-
-	replaceWithJPEG(xRefTable, cand.objNr, cand.sd, jpegData, newW, newH, "DeviceRGB")
-	stats.recordSuccess(oldSize, len(jpegData), wasResized)
+	return validateDecodeArray(sd)
 }
 
-// isSkippableError определяет ошибки, которые являются штатным пропуском неподдерживаемых
-// или защищённых типов изображений, а не сбоем декодирования.
 func isSkippableError(err error) bool {
 	return errors.Is(err, ErrHasTransparencyMask) ||
 		errors.Is(err, ErrInvertedDecodeArray) ||
 		errors.Is(err, ErrUnsupportedColorSpace) ||
 		errors.Is(err, ErrUnsupportedBitsPerComponent)
+}
+
+func resolveSMaskPair(
+	xRefTable *model.XRefTable,
+	cand pipeline.Candidate,
+	maskRefCounts map[int]int,
+) (*pipeline.SMaskPair, bool, error) {
+	rawSMask, exists := cand.SD.Dict["SMask"]
+	if !exists || rawSMask == nil {
+		return nil, false, nil
+	}
+
+	smaskObjNr, ok := extractSingleIndirectRef(rawSMask)
+	if !ok {
+		return nil, true, fmt.Errorf("%w: SMask is not a single IndirectRef", ErrHasTransparencyMask)
+	}
+
+	if maskRefCounts[smaskObjNr] != 1 {
+		return nil, true, fmt.Errorf("%w: shared SMask object %d", ErrHasTransparencyMask, smaskObjNr)
+	}
+
+	entry, ok := xRefTable.Table[smaskObjNr]
+	if !ok || entry == nil || entry.Free || entry.Object == nil {
+		return nil, true, fmt.Errorf("%w: missing SMask object %d", ErrHasTransparencyMask, smaskObjNr)
+	}
+
+	genNr := 0
+	if entry.Generation != nil {
+		genNr = *entry.Generation
+	}
+
+	smaskSD, _, err := xRefTable.DereferenceStreamDict(*types.NewIndirectRef(smaskObjNr, genNr))
+	if err != nil || smaskSD == nil || !isImageXObject(smaskSD) {
+		return nil, true, fmt.Errorf("%w: SMask object %d is not an Image XObject", ErrHasTransparencyMask, smaskObjNr)
+	}
+
+	if isUnsupportedMask(smaskSD) {
+		return nil, true, fmt.Errorf("%w: SMask object %d has nested Mask/ImageMask", ErrHasTransparencyMask, smaskObjNr)
+	}
+	if nested, hasNested := smaskSD.Dict["SMask"]; hasNested && nested != nil {
+		return nil, true, fmt.Errorf("%w: nested SMask on object %d", ErrHasTransparencyMask, smaskObjNr)
+	}
+
+	return &pipeline.SMaskPair{
+		ImgObjNr:   cand.ObjNr,
+		ImgSD:      cand.SD,
+		SMaskObjNr: smaskObjNr,
+		SMaskSD:    smaskSD,
+	}, true, nil
 }
