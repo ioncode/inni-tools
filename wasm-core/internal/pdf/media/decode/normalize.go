@@ -27,8 +27,8 @@ func toGray(img image.Image) *image.Gray {
 	return dst
 }
 
-// normalizeDecodedImage при необходимости нормализует стандартное декодированное изображение
-// (например, переводит *image.CMYK в *image.RGBA).
+// normalizeDecodedImage переводит *image.CMYK, полученный из image/jpeg (формат Adobe CMYK/YCCK,
+// где 255 означает отсутствие краски / белый цвет), в непрозрачный *image.RGBA.
 func normalizeDecodedImage(img image.Image) image.Image {
 	cmykImg, ok := img.(*image.CMYK)
 	if !ok {
@@ -39,18 +39,18 @@ func normalizeDecodedImage(img image.Image) image.Image {
 	w, h := bounds.Dx(), bounds.Dy()
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			off := y*cmykImg.Stride + x*4
-			c := float64(cmykImg.Pix[off]) / 255.0
-			m := float64(cmykImg.Pix[off+1]) / 255.0
-			yg := float64(cmykImg.Pix[off+2]) / 255.0
-			k := float64(cmykImg.Pix[off+3]) / 255.0
+			c := uint32(cmykImg.Pix[off])
+			m := uint32(cmykImg.Pix[off+1])
+			yg := uint32(cmykImg.Pix[off+2])
+			k := uint32(cmykImg.Pix[off+3])
 
 			dstOff := y*dst.Stride + x*4
-			dst.Pix[dstOff] = uint8(math.Round(255.0 * (1.0 - c) * (1.0 - k)))
-			dst.Pix[dstOff+1] = uint8(math.Round(255.0 * (1.0 - m) * (1.0 - k)))
-			dst.Pix[dstOff+2] = uint8(math.Round(255.0 * (1.0 - yg) * (1.0 - k)))
+			dst.Pix[dstOff] = uint8((c * k) / 255)
+			dst.Pix[dstOff+1] = uint8((m * k) / 255)
+			dst.Pix[dstOff+2] = uint8((yg * k) / 255)
 			dst.Pix[dstOff+3] = 255
 		}
 	}
