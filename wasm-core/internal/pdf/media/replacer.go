@@ -34,8 +34,8 @@ func replaceWithFlateGray(
 	writeStreamBytes(xRefTable, objNr, sd, flateData, width, height, "DeviceGray", "FlateDecode")
 }
 
-// writeStreamBytes записывает уже закодированные байты в StreamDict, сбрасывает FilterPipeline в nil
-// (чтобы pdfcpu не перекодировал sd.Raw повторно при записи PDF) и синхронизирует объект в XRefTable.
+// writeStreamBytes записывает уже закодированные байты в StreamDict, гарантированно перезаписывая
+// существующие ключи словаря (Filter, Length, ColorSpace и др.) и синхронизируя объект в XRefTable.
 func writeStreamBytes(
 	xRefTable *model.XRefTable,
 	objNr int,
@@ -54,13 +54,12 @@ func writeStreamBytes(
 	streamLen := int64(len(data))
 	sd.StreamLength = &streamLen
 
-	sd.Insert("Width", types.Integer(width))
-	sd.Insert("Height", types.Integer(height))
-	sd.Insert("ColorSpace", types.Name(colorSpace))
-	sd.Insert("BitsPerComponent", types.Integer(8))
-	sd.Insert("Length", types.Integer(len(data)))
-
-	sd.Insert("Filter", types.Name(filterName))
+	sd.Dict["Length"] = types.Integer(len(data))
+	sd.Dict["Width"] = types.Integer(width)
+	sd.Dict["Height"] = types.Integer(height)
+	sd.Dict["BitsPerComponent"] = types.Integer(8)
+	sd.Dict["ColorSpace"] = types.Name(colorSpace)
+	sd.Dict["Filter"] = types.Name(filterName)
 
 	delete(sd.Dict, "DecodeParms")
 	delete(sd.Dict, "Decode")
