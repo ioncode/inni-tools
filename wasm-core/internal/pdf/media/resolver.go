@@ -14,38 +14,31 @@ type imageCandidate struct {
 }
 
 // findImageCandidates сканирует XRefTable и возвращает отсортированный по номеру объекта
-// список всех растровых XObject Image, исключая защищённые маски (SMask / Mask).
-func findImageCandidates(xRefTable *model.XRefTable, protectedMasks map[int]struct{}) []imageCandidate {
+// список всех растровых XObject Image, исключая объекты, которые являются масками (SMask / Mask).
+func findImageCandidates(xRefTable *model.XRefTable, maskRefCounts map[int]int) []imageCandidate {
 	var candidates []imageCandidate
 
 	for objNr, entry := range xRefTable.Table {
-		if entry == nil || entry.Free {
+		if entry == nil || entry.Free || entry.Object == nil {
 			continue
 		}
 
-		// Пропускаем объекты, на которые ссылаются как на маску прозрачности.
-		if _, isMask := protectedMasks[objNr]; isMask {
+		// Пропускаем объекты, которые используются в качестве масок для других изображений.
+		if maskRefCounts[objNr] > 0 {
 			continue
 		}
 
-		sd, ok := entry.Object.(types.StreamDict)
-		if !ok {
+		sd, ok := extractStreamDict(entry.Object)
+		if !ok || !isImageXObject(sd) {
 			continue
 		}
 
-		if !isImageXObject(&sd) {
-			continue
-		}
-
-		// Создаём копию указателя на StreamDict из таблицы, чтобы безопасно модифицировать и сохранять обратно.
-		sdCopy := sd
 		candidates = append(candidates, imageCandidate{
 			objNr: objNr,
-			sd:    &sdCopy,
+			sd:    sd,
 		})
 	}
 
-	// Сортируем по objNr для детерминированного порядка обработки и воспроизводимости тестов.
 	sort.Slice(candidates, func(i, j int) bool {
 		return candidates[i].objNr < candidates[j].objNr
 	})

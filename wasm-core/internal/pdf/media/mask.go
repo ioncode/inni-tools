@@ -5,58 +5,84 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// collectMaskObjectNumbers проходит по XRefTable и собирает номера всех объектов,
-// на которые ссылаются ключи /SMask или /Mask у растровых изображений.
-// Эти объекты необходимо защитить от пережатия, чтобы не сломать прозрачность и размеры масок.
-func collectMaskObjectNumbers(xRefTable *model.XRefTable) map[int]struct{} {
-	protected := make(map[int]struct{})
-
-	for _, entry := range xRefTable.Table {
-		if entry == nil || entry.Free {
-			continue
+// extractStreamDict безопасно извлекает *types.StreamDict из объекта XRefTable,
+// поддерживая как значение types.StreamDict, так и указатель *types.StreamDict.
+func extractStreamDict(obj types.Object) (*types.StreamDict, bool) {
+	switch v := obj.(type) {
+	case types.StreamDict:
+		sdCopy := v
+		return &sdCopy, true
+	case *types.StreamDict:
+		if v == nil {
+			return nil, false
 		}
-
-		sd, ok := entry.Object.(types.StreamDict)
-		if !ok {
-			continue
-		}
-
-		if sd.NameEntry("Type") != nil && *sd.NameEntry("Type") != "XObject" {
-			continue
-		}
-		subtype := sd.NameEntry("Subtype")
-		if subtype == nil || *subtype != "Image" {
-			continue
-		}
-
-		addIndirectRef(protected, sd.Dict["SMask"])
-		addIndirectRef(protected, sd.Dict["Mask"])
+		return v, true
+	default:
+		return nil, false
 	}
-
-	return protected
 }
 
-// addIndirectRef добавляет номер объекта из IndirectRef или массива ссылок в защищённый набор.
-func addIndirectRef(dst map[int]struct{}, obj types.Object) {
+// collectMaskRefCounts проходит по XRefTable и подсчитывает, сколько раз каждый объект
+// используется как /SMask или /Mask у растровых изображений.
+// Это позволяет:
+// 1) не обрабатывать маски как самостоятельные изображения;
+// 2) безопасно сжимать SMask синхронно с изображением только если у неё ровно один владелец (refCount == 1).
+func collectMaskRefCounts(xRefTable *model.XRefTable) map[int]int {
+	counts := make(map[int]int)
+
+	for _, entry := range xRefTable.Table {
+		if entry == nil || entry.Free || entry.Object == nil {
+			continue
+		}
+
+		sd, ok := extractStreamDict(entry.Object)
+		if !ok || !isImageXObject(sd) {
+			continue
+		}
+
+		countIndirectRefs(counts, sd.Dict["SMask"])
+		countIndirectRefs(counts, sd.Dict["Mask"])
+	}
+
+	return counts
+}
+
+// countIndirectRefs увеличивает счётчик ссылок для IndirectRef или массива ссылок.
+func countIndirectRefs(dst map[int]int, obj types.Object) {
 	if obj == nil {
 		return
 	}
 
 	switch v := obj.(type) {
 	case types.IndirectRef:
-		dst[v.ObjectNumber.Value()] = struct{}{}
+		dst[v.ObjectNumber.Value()]++
+	case *types.IndirectRef:
+		if v != nil {
+			dst[v.ObjectNumber.Value()]++
+		}
 	case types.Array:
 		for _, item := range v {
-			if ref, ok := item.(types.IndirectRef); ok {
-				dst[ref.ObjectNumber.Value()] = struct{}{}
-			}
+			countIndirectRefs(dst, item)
 		}
 	}
 }
 
-// hasTransparencyMask проверяет, использует ли изображение прозрачность через SMask, Mask
-// или само является битовой маской (ImageMask == true).
-func hasTransparencyMask(sd *types.StreamDict) bool {
+// extractSingleIndirectRef извлекает номер объекта, если obj является одиночной косвенной ссылкой.
+func extractSingleIndirectRef(obj types.Object) (int, bool) {
+	switch v := obj.(type) {
+	case types.IndirectRef:
+		return v.ObjectNumber.Value(), true
+	case *types.IndirectRef:
+		if v != nil {
+			return v.ObjectNumber.Value(), true
+		}
+	}
+	return 0, false
+}
+
+// isUnsupportedMask проверяет случаи прозрачности, которые нельзя пережимать как пару Image+SMask:
+// битовые маски (ImageMask: true) или жёсткие цветовые ключи (/Mask).
+func isUnsupportedMask(sd *types.StreamDict) bool {
 	if sd == nil {
 		return false
 	}
@@ -65,11 +91,7 @@ func hasTransparencyMask(sd *types.StreamDict) bool {
 		return true
 	}
 
-	if _, hasSMask := sd.Dict["SMask"]; hasSMask {
-		return true
-	}
-
-	if _, hasMask := sd.Dict["Mask"]; hasMask {
+	if v, hasMask := sd.Dict["Mask"]; hasMask && v != nil {
 		return true
 	}
 

@@ -1,24 +1,9 @@
 package raw
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
-)
-
-var (
-	// ErrMissingDimensions возвращается, если в словаре изображения отсутствуют /Width или /Height.
-	ErrMissingDimensions = errors.New("raw: missing Width or Height")
-
-	// ErrInvalidDimensions возвращается, если ширина или высота <= 0.
-	ErrInvalidDimensions = errors.New("raw: non-positive Width or Height")
-
-	// ErrMissingColorSpace возвращается при отсутствии ключа /ColorSpace.
-	ErrMissingColorSpace = errors.New("raw: missing ColorSpace")
-
-	// ErrUnsupportedBPC возвращается, если /BitsPerComponent отличается от 8.
-	ErrUnsupportedBPC = errors.New("raw: unsupported BitsPerComponent (only 8 is supported)")
 )
 
 // ImageHeader содержит проверенные базовые метаданные растрового потока.
