@@ -7,6 +7,8 @@ import (
 	"image/color"
 	"image/jpeg"
 
+	"github.com/ioncode/inni-tools/internal/pdf/media/scan"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 	"golang.org/x/image/draw"
 )
 
@@ -103,4 +105,58 @@ func isOpaque(img image.Image) bool {
 		return o.Opaque()
 	}
 	return false
+}
+
+// transformAndEncodeScan проверяет, является ли изображение сканом документа,
+// и при необходимости масштабирует и сжимает его в 1-bit Gray или 2-bit Indexed Flate.
+func transformAndEncodeScan(img image.Image, maxDim int) (
+	data []byte,
+	width, height, bpc int,
+	cs types.Object,
+	palette []byte,
+	isScan, wasResized bool,
+	err error,
+) {
+	if img == nil {
+		return nil, 0, 0, 0, nil, nil, false, false, fmt.Errorf("media: nil image passed to scan transform")
+	}
+
+	bounds := img.Bounds()
+	srcW := bounds.Dx()
+	srcH := bounds.Dy()
+	if srcW <= 0 || srcH <= 0 {
+		return nil, 0, 0, 0, nil, nil, false, false, fmt.Errorf("%w: non-positive image bounds %dx%d", ErrInvalidImageHeader, srcW, srcH)
+	}
+
+	analysis := scan.Analyze(img)
+	if !analysis.IsScan {
+		return nil, 0, 0, 0, nil, nil, false, false, nil
+	}
+
+	// Убираем прозрачность наложением на белый фон перед бинаризацией/палитризацией
+	opaqueImg := flattenOnWhite(img)
+
+	targetW, targetH := computeTargetDimensions(srcW, srcH, maxDim)
+	if targetW != srcW || targetH != srcH {
+		opaqueImg = resizeImage(opaqueImg, targetW, targetH)
+		wasResized = true
+	}
+
+	res, err := scan.Encode(opaqueImg, analysis)
+	if err != nil {
+		return nil, 0, 0, 0, nil, nil, true, wasResized, fmt.Errorf("media: scan encode failed: %w", err)
+	}
+
+	if res.Palette != nil {
+		cs = types.Array{
+			types.Name("Indexed"),
+			types.Name("DeviceRGB"),
+			types.Integer(3),
+			types.StringLiteral(string(res.Palette)),
+		}
+	} else {
+		cs = types.Name("DeviceGray")
+	}
+
+	return res.Data, res.Width, res.Height, res.BitsPerComponent, cs, res.Palette, true, wasResized, nil
 }

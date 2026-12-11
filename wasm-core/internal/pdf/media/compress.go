@@ -12,9 +12,10 @@ import (
 
 // Options задаёт параметры оптимизации растровых изображений в PDF.
 type Options struct {
-	Enabled     bool // Включена ли оптимизация
-	MaxDim      int  // Максимальная длина стороны в пикселях (0 — без изменений)
-	JPEGQuality int  // Качество JPEG (1–100)
+	Enabled       bool // Включена ли оптимизация
+	MaxDim        int  // Максимальная длина стороны в пикселях (0 — без изменений)
+	JPEGQuality   int  // Качество JPEG (1–100)
+	OptimizeScans bool // Оптимизация сканов в бинаризированные изображения
 }
 
 // Compress находит растровые XObject Image в контексте PDF и пережимает их через конвейер pipeline.
@@ -39,8 +40,9 @@ func Compress(ctx *model.Context, opts Options) Stats {
 	}
 
 	cfg := pipeline.EncodeConfig{
-		MaxDim:      opts.MaxDim,
-		JPEGQuality: opts.JPEGQuality,
+		MaxDim:        opts.MaxDim,
+		JPEGQuality:   opts.JPEGQuality,
+		OptimizeScans: opts.OptimizeScans,
 	}
 
 	hooks := pipeline.Hooks{
@@ -50,11 +52,14 @@ func Compress(ctx *model.Context, opts Options) Stats {
 		EncodeJPEG: func(img image.Image, c pipeline.EncodeConfig) ([]byte, int, int, bool, error) {
 			return transformAndEncodeJPEG(img, encodeOptions{MaxDim: c.MaxDim, Quality: c.JPEGQuality})
 		},
-		ReplaceJPEG:   replaceWithJPEG,
-		ReplaceFlate:  replaceWithFlateGray,
-		RecordSuccess: stats.recordSuccess,
-		RecordSkip:    stats.recordSkip,
-		RecordError:   stats.recordError,
+		ReplaceJPEG:       replaceWithJPEG,
+		EncodeScan:        transformAndEncodeScan,
+		ReplaceScan:       replaceWithScan,
+		ReplaceFlate:      replaceWithFlateGray,
+		RecordSuccess:     stats.recordSuccess,
+		RecordScanSuccess: stats.recordScanSuccess,
+		RecordSkip:        stats.recordSkip,
+		RecordError:       stats.recordError,
 	}
 
 	pipeline.Run(xRefTable, candidates, func(cand pipeline.Candidate) (*pipeline.SMaskPair, bool, error) {

@@ -13,13 +13,14 @@ const (
 	ModeBalanced = "balanced"
 	ModeMax      = "max"
 
-	balancedMaxDim      = 1600
-	balancedJPEGQuality = 65
+	balancedMaxDim      = 1400
+	balancedJPEGQuality = 52
 
 	maxModeMaxDim      = 1000
 	maxModeJPEGQuality = 38
 )
 
+// ModeProfile описывает набор правил оптимизации для конкретного пресета.
 type ModeProfile struct {
 	Document document.Options
 	Fonts    fonts.Options
@@ -30,9 +31,13 @@ func getProfile(mode string) ModeProfile {
 	switch mode {
 	case ModeLight:
 		return ModeProfile{
-			Document: document.Options{RemoveThumbnails: true},
-			Fonts:    fonts.Options{RecompressStreams: false},
-			Media:    media.Options{Enabled: false},
+			Document: document.Options{
+				RemoveThumbnails:  true,
+				RemoveMetadata:    true,
+				RecompressStreams: true,
+			},
+			Fonts: fonts.Options{RecompressStreams: true},
+			Media: media.Options{Enabled: false},
 		}
 	case ModeMax:
 		return ModeProfile{
@@ -45,9 +50,10 @@ func getProfile(mode string) ModeProfile {
 			},
 			Fonts: fonts.Options{RecompressStreams: true},
 			Media: media.Options{
-				MaxDim:      maxModeMaxDim,
-				JPEGQuality: maxModeJPEGQuality,
-				Enabled:     true,
+				MaxDim:        maxModeMaxDim,
+				JPEGQuality:   maxModeJPEGQuality,
+				Enabled:       true,
+				OptimizeScans: true,
 			},
 		}
 	default:
@@ -60,9 +66,10 @@ func getProfile(mode string) ModeProfile {
 			},
 			Fonts: fonts.Options{RecompressStreams: true},
 			Media: media.Options{
-				MaxDim:      balancedMaxDim,
-				JPEGQuality: balancedJPEGQuality,
-				Enabled:     true,
+				MaxDim:        balancedMaxDim,
+				JPEGQuality:   balancedJPEGQuality,
+				Enabled:       true,
+				OptimizeScans: true,
 			},
 		}
 	}
@@ -81,7 +88,7 @@ func configureByMode(mode string) (*model.Configuration, error) {
 	conf.ValidationMode = model.ValidationRelaxed
 	conf.Optimize = true
 	conf.OptimizeResourceDicts = !isLight
-	conf.OptimizeDuplicateContentStreams = mode == ModeMax
+	conf.OptimizeDuplicateContentStreams = true
 	conf.WriteObjectStream = !isLight
 	conf.WriteXRefStream = !isLight
 

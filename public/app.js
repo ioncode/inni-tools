@@ -122,25 +122,26 @@ function renderDetailedStats(stats) {
 
   const cards = [
     {
-      title: r.imagesTitle,
-      saved: formatSaved(stats.images?.savedBytes || 0),
-      meta: r.imagesMeta(
+    title: r.imagesTitle,
+    saved: formatSaved(stats.images?.savedBytes || 0),
+    meta: r.imagesMeta(
         stats.images?.found || 0,
         stats.images?.compressed || 0,
-        stats.images?.resized || 0
-      ),
+        stats.images?.resized || 0,
+        stats.images?.scansOptimized || 0
+    ),
     },
     {
-      title: r.fontsTitle,
-      saved: formatSaved(stats.fonts?.savedBytes || 0),
-      meta: r.fontsMeta(stats.fonts?.optimized || 0),
+    title: r.fontsTitle,
+    saved: formatSaved(stats.fonts?.savedBytes || 0),
+    meta: r.fontsMeta(stats.fonts?.optimized || 0),
     },
     {
-      title: r.docTitle,
-      saved: formatSaved(stats.document?.streamsSavedBytes || 0),
-      meta: `${r.pages(stats.pages || 0)} • ${r.docMeta(stats.document || {})}`,
+    title: r.docTitle,
+    saved: formatSaved(stats.document?.streamsSavedBytes || 0),
+    meta: `${r.pages(stats.pages || 0)} • ${r.docMeta(stats.document || {})}`,
     },
-  ];
+];
 
   let html = cards
     .map(
