@@ -12,6 +12,10 @@ import (
 	"golang.org/x/image/draw"
 )
 
+const (
+	minScanMaxDim = 3200
+)
+
 // encodeOptions задаёт параметры масштабирования и сжатия изображения.
 type encodeOptions struct {
 	MaxDim  int // Максимальный размер по большей стороне (0 — без уменьшения)
@@ -136,7 +140,12 @@ func transformAndEncodeScan(img image.Image, maxDim int) (
 	// Убираем прозрачность наложением на белый фон перед бинаризацией/палитризацией
 	opaqueImg := flattenOnWhite(img)
 
-	targetW, targetH := computeTargetDimensions(srcW, srcH, maxDim)
+	scanMaxDim := maxDim
+	if scanMaxDim > 0 && scanMaxDim < minScanMaxDim {
+		scanMaxDim = minScanMaxDim
+	}
+
+	targetW, targetH := computeTargetDimensions(srcW, srcH, scanMaxDim)
 	if targetW != srcW || targetH != srcH {
 		opaqueImg = resizeImage(opaqueImg, targetW, targetH)
 		wasResized = true
