@@ -18,12 +18,63 @@ const (
 	Mode2BitPal             // Скан с цветными акцентами — печати, подписи (2-bit Indexed)
 )
 
+const (
+	// Геометрия и прореживание при анализе
+	minScanDimensionPx = 64
+	analysisSampleSize = 1000
+	histSize           = 256
+
+	// Детекция цветных чернил и печатей
+	analyzeColorSatThreshold = 16
+	packColorSatThreshold    = 15
+	colorMaxChannelThreshold = 45
+	packColorMaxLum          = 238
+	maxPhotoColoredRatio     = 0.22
+	minStampColoredRatio     = 0.0002
+	inkBoostMultiplier       = 2
+	minInkChannelValue       = 20
+
+	// Пороги гистограммы (Отсу и соотношение фон/текст)
+	defaultOtsuThreshold = 128
+	otsuBandOffset       = 25
+	minBackgroundRatio   = 0.50
+	minForegroundRatio   = 0.004
+	maxMidtoneRatio      = 0.24
+	minPaperBrightness   = 175
+	maxChannelValue      = 255
+	paperThresholdFactor = 0.82
+
+	// Упаковка битов и палитра 2-bit Indexed
+	bitsPerComponent1Bit = 1
+	bitsPerComponent2Bit = 2
+	pixelsPerByte1Bit    = 8
+	pixelsPerByte2Bit    = 4
+	bitMask1Bit          = 7
+	bitMask2Bit          = 3
+	bitsPerPixel2Bit     = 2
+	maxBitShift2Bit      = 6
+	rgbChannels          = 3
+
+	paletteWhiteLevel    = 255
+	paletteAntiAliasGray = 95
+	paletteBlackText     = 10
+	softBandLowOffset    = 24
+	softBandHighOffset   = 10
+
+	// Коэффициенты яркости ITU-R BT.601
+	lumWeightR   = 299
+	lumWeightG   = 587
+	lumWeightB   = 114
+	lumRoundBias = 500
+	lumDivisor   = 1000
+)
+
 // Analysis содержит результат классификации изображения и параметры пороговой обработки.
 type Analysis struct {
 	IsScan     bool
 	Mode       Mode
-	Threshold  uint8 // Порог яркости Отсу (0..255)
-	AccentRGB  [3]uint8
+	Threshold  uint8 // Адаптивный порог яркости (0..255)
+	AccentRGB  [rgbChannels]uint8
 	WhiteLevel uint8
 }
 
@@ -44,17 +95,16 @@ func Analyze(img image.Image) Analysis {
 	}
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
-	if w < 64 || h < 64 {
+	if w < minScanDimensionPx || h < minScanDimensionPx {
 		return Analysis{}
 	}
 
-	// Прореживаем крупные изображения для мгновенного анализа в Wasm
 	step := 1
-	if maxSide := max(w, h); maxSide > 800 {
-		step = maxSide / 800
+	if maxSide := max(w, h); maxSide > analysisSampleSize {
+		step = maxSide / analysisSampleSize
 	}
 
-	var hist [256]int
+	var hist [histSize]int
 	var totalSamples int
 	var coloredSamples int
 	var sumR, sumG, sumB int64
@@ -70,8 +120,7 @@ func Analyze(img image.Image) Analysis {
 			minC := min(r, min(g, b))
 			sat := int(maxC) - int(minC)
 
-			// Насыщенный пиксель, не являющийся тёмным шумом на чёрном тексте
-			if sat > 45 && maxC > 50 {
+			if sat > analyzeColorSatThreshold && maxC > colorMaxChannelThreshold {
 				coloredSamples++
 				sumR += int64(r)
 				sumG += int64(g)
@@ -85,29 +134,28 @@ func Analyze(img image.Image) Analysis {
 	}
 
 	coloredRatio := float64(coloredSamples) / float64(totalSamples)
-	// Если цветных пикселей больше 18%, это фотография или полноцветная иллюстрация
-	if coloredRatio > 0.18 {
+	if coloredRatio > maxPhotoColoredRatio {
 		return Analysis{}
 	}
 
-	thresh := otsuThreshold(hist, totalSamples)
+	otsu := otsuThreshold(hist, totalSamples)
 
-	// Оцениваем контраст и бимодальность вокруг порога Отсу
 	var bgCount, fgCount, midCount int
 	var bgSum int64
-	lowBand := int(thresh) - 25
-	highBand := int(thresh) + 25
+	lowBand := int(otsu) - otsuBandOffset
+	highBand := int(otsu) + otsuBandOffset
 
-	for l := 0; l < 256; l++ {
+	for l := range histSize {
 		c := hist[l]
-		if l < lowBand {
+		switch {
+		case l < lowBand:
 			fgCount += c
-		} else if l > highBand {
+		case l > highBand:
 			bgCount += c
-		} else {
+		default:
 			midCount += c
 		}
-		if l >= int(thresh) {
+		if l >= int(otsu) {
 			bgSum += int64(l) * int64(c)
 		}
 	}
@@ -116,38 +164,34 @@ func Analyze(img image.Image) Analysis {
 	fgRatio := float64(fgCount) / float64(totalSamples)
 	midRatio := float64(midCount) / float64(totalSamples)
 
-	// Скан должен иметь преобладающий светлый фон (>= 50%), заметный текст (>= 0.5%)
-	// и мало полутонов в средней зоне (<= 22%)
-	if bgRatio < 0.50 || fgRatio < 0.005 || midRatio > 0.22 {
+	if bgRatio < minBackgroundRatio || fgRatio < minForegroundRatio || midRatio > maxMidtoneRatio {
 		return Analysis{}
 	}
 
 	totalBg := totalSamples - fgCount
-	whiteLevel := uint8(255)
+	whiteLevel := uint8(maxChannelValue)
 	if totalBg > 0 {
-		avgBg := bgSum / int64(totalBg)
-		if avgBg < 175 {
-			// Слишком тёмный общий фон — не рискуем пересветить фото
+		avgBg := min(bgSum/int64(totalBg), maxChannelValue)
+		if avgBg < minPaperBrightness {
 			return Analysis{}
-		}
-		if avgBg > 255 {
-			avgBg = 255
 		}
 		whiteLevel = uint8(avgBg)
 	}
 
-	// Выбираем режим: если есть заметные цветные акценты (печать/подпись > 0.15%) -> 2-bit палитра
-	if coloredRatio >= 0.0015 && coloredSamples > 0 {
-		accent := [3]uint8{
+	thresh := max(otsu, uint8(float64(whiteLevel)*paperThresholdFactor))
+
+	if coloredRatio >= minStampColoredRatio && coloredSamples > 0 {
+		rawAccent := [rgbChannels]uint8{
 			uint8(sumR / int64(coloredSamples)),
 			uint8(sumG / int64(coloredSamples)),
 			uint8(sumB / int64(coloredSamples)),
 		}
+
 		return Analysis{
 			IsScan:     true,
 			Mode:       Mode2BitPal,
 			Threshold:  thresh,
-			AccentRGB:  accent,
+			AccentRGB:  boostInkColor(rawAccent),
 			WhiteLevel: whiteLevel,
 		}
 	}
@@ -158,6 +202,17 @@ func Analyze(img image.Image) Analysis {
 		Threshold:  thresh,
 		WhiteLevel: whiteLevel,
 	}
+}
+
+// boostInkColor делает бледные чернила печати/подписи более насыщенными и читаемыми на белом фоне.
+func boostInkColor(c [rgbChannels]uint8) [rgbChannels]uint8 {
+	var out [rgbChannels]uint8
+	for i := range rgbChannels {
+		diff := maxChannelValue - int(c[i])
+		val := max(maxChannelValue-diff*inkBoostMultiplier, minInkChannelValue)
+		out[i] = uint8(val)
+	}
+	return out
 }
 
 // Encode выполняет пороговую обработку / палитризацию изображения и сжимает его в zlib (FlateDecode).
@@ -175,10 +230,10 @@ func Encode(img image.Image, analysis Analysis) (EncodeResult, error) {
 
 	switch analysis.Mode {
 	case ModeBW1Bit:
-		bpc = 1
+		bpc = bitsPerComponent1Bit
 		raw = pack1BitBW(img, analysis.Threshold)
 	case Mode2BitPal:
-		bpc = 2
+		bpc = bitsPerComponent2Bit
 		raw, palette = pack2BitIndexed(img, analysis.Threshold, analysis.AccentRGB)
 	default:
 		return EncodeResult{}, fmt.Errorf("scan: unsupported mode %d", analysis.Mode)
@@ -210,15 +265,15 @@ func Encode(img image.Image, analysis Analysis) (EncodeResult, error) {
 func pack1BitBW(img image.Image, thresh uint8) []byte {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
-	rowBytes := (w + 7) / 8
+	rowBytes := (w + pixelsPerByte1Bit - 1) / pixelsPerByte1Bit
 	out := make([]byte, rowBytes*h)
 
-	for y := 0; y < h; y++ {
+	for y := range h {
 		rowOffset := y * rowBytes
-		for x := 0; x < w; x++ {
+		for x := range w {
 			r, g, b := rgb8(img.At(bounds.Min.X+x, bounds.Min.Y+y))
 			if luminance(r, g, b) >= thresh {
-				out[rowOffset+(x>>3)] |= 1 << (7 - uint(x&7))
+				out[rowOffset+(x/pixelsPerByte1Bit)] |= 1 << (bitMask1Bit - uint(x&bitMask1Bit))
 			}
 		}
 	}
@@ -226,68 +281,63 @@ func pack1BitBW(img image.Image, thresh uint8) []byte {
 }
 
 // pack2BitIndexed упаковывает пиксели в 2-bit Indexed (4 индекса на байт, выравнивание строк по байту).
-// Индексы палитры: 0 = белый фон, 1 = тёмно-серый антиалиасинг, 2 = чёрный текст, 3 = цветной акцент (печать/подпись).
-func pack2BitIndexed(img image.Image, thresh uint8, accent [3]uint8) ([]byte, []byte) {
+func pack2BitIndexed(img image.Image, thresh uint8, accent [rgbChannels]uint8) ([]byte, []byte) {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
-	rowBytes := (w + 3) / 4
+	rowBytes := (w + pixelsPerByte2Bit - 1) / pixelsPerByte2Bit
 	out := make([]byte, rowBytes*h)
 
-	// Палитра из 4 RGB-цветов (12 байт)
 	palette := []byte{
-		255, 255, 255, // 0: белый фон
-		110, 110, 110, // 1: серый контур сглаживания
-		15, 15, 15, // 2: чёрный текст
+		paletteWhiteLevel, paletteWhiteLevel, paletteWhiteLevel, // 0: белый фон
+		paletteAntiAliasGray, paletteAntiAliasGray, paletteAntiAliasGray, // 1: тёмно-серый контур сглаживания
+		paletteBlackText, paletteBlackText, paletteBlackText, // 2: чёрный текст
 		accent[0], accent[1], accent[2], // 3: цвет печати/подписи
 	}
 
-	// Зона сглаживания вокруг порога Отсу для сохранения читаемости тонких шрифтов
-	softLow := uint8(max(0, int(thresh)-22))
-	softHigh := uint8(min(255, int(thresh)+12))
+	softLow := uint8(max(0, int(thresh)-softBandLowOffset))
+	softHigh := uint8(min(maxChannelValue, int(thresh)+softBandHighOffset))
 
-	for y := 0; y < h; y++ {
+	for y := range h {
 		rowOffset := y * rowBytes
-		for x := 0; x < w; x++ {
+		for x := range w {
 			r, g, b := rgb8(img.At(bounds.Min.X+x, bounds.Min.Y+y))
 			maxC := max(r, max(g, b))
 			minC := min(r, min(g, b))
 			sat := int(maxC) - int(minC)
+			lum := luminance(r, g, b)
 
 			var idx uint8
-			if sat > 40 && maxC > 50 {
+			switch {
+			case sat > packColorSatThreshold && maxC > colorMaxChannelThreshold && lum < packColorMaxLum:
 				idx = 3 // цветной акцент
-			} else {
-				lum := luminance(r, g, b)
-				switch {
-				case lum >= softHigh:
-					idx = 0 // белый фон
-				case lum >= softLow:
-					idx = 1 // серый контур
-				default:
-					idx = 2 // чёрный текст
-				}
+			case lum >= softHigh:
+				idx = 0 // белый фон
+			case lum >= softLow:
+				idx = 1 // серый контур
+			default:
+				idx = 2 // чёрный текст
 			}
 
-			shift := uint(6 - (x&3)*2)
-			out[rowOffset+(x>>2)] |= idx << shift
+			shift := uint(maxBitShift2Bit - (x&bitMask2Bit)*bitsPerPixel2Bit)
+			out[rowOffset+(x/pixelsPerByte2Bit)] |= idx << shift
 		}
 	}
 
 	return out, palette
 }
 
-func otsuThreshold(hist [256]int, total int) uint8 {
+func otsuThreshold(hist [histSize]int, total int) uint8 {
 	var sumAll float64
-	for i := 0; i < 256; i++ {
+	for i := range histSize {
 		sumAll += float64(i * hist[i])
 	}
 
 	var sumB float64
 	var wB int
 	var maxVar float64
-	bestThresh := uint8(128)
+	bestThresh := uint8(defaultOtsuThreshold)
 
-	for t := 0; t < 256; t++ {
+	for t := range histSize {
 		wB += hist[t]
 		if wB == 0 {
 			continue
@@ -318,5 +368,5 @@ func rgb8(c color.Color) (uint8, uint8, uint8) {
 }
 
 func luminance(r, g, b uint8) uint8 {
-	return uint8((299*int(r) + 587*int(g) + 114*int(b) + 500) / 1000)
+	return uint8((lumWeightR*int(r) + lumWeightG*int(g) + lumWeightB*int(b) + lumRoundBias) / lumDivisor)
 }
