@@ -71,11 +71,12 @@ func buildStatsMap(report CompressionReport, savedTotal int, savedPercent float6
 		"savedBytes":   savedTotal,
 		"savedPercent": savedPercent,
 		"images": map[string]any{
-			"found":      report.Media.TotalFound,
-			"compressed": report.Media.Compressed,
-			"resized":    report.Media.Resized,
-			"savedBytes": report.Media.SavedBytes,
-			"errors":     report.Media.Errors,
+			"found":          report.Media.TotalFound,
+			"compressed":     report.Media.Compressed,
+			"resized":        report.Media.Resized,
+			"scansOptimized": report.Media.ScansOptimized,
+			"savedBytes":     report.Media.SavedBytes,
+			"errors":         report.Media.Errors,
 		},
 		"fonts": map[string]any{
 			"optimized":  report.Fonts.OptimizedCount,

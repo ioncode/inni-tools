@@ -23,10 +23,11 @@ const I18N = {
     statsReport: {
       pages: (n) => `Страниц: ${n}`,
       imagesTitle: 'Изображения',
-      imagesMeta: (found, compressed, resized) =>
+      imagesMeta: (found, compressed, resized, scansOptimized = 0) =>
         found === 0
           ? 'Изображения не найдены'
-          : `Найдено: ${found} • Сжато: ${compressed} • Уменьшено: ${resized}`,
+          : `Найдено: ${found} • Сжато: ${compressed} • Уменьшено: ${resized}` +
+            (scansOptimized > 0 ? ` • Улучшено сканов: ${scansOptimized}` : ''),
       fontsTitle: 'Шрифты',
       fontsMeta: (opt) =>
         opt === 0 ? 'Без изменений' : `Оптимизировано потоков: ${opt}`,
@@ -66,10 +67,11 @@ const I18N = {
     statsReport: {
       pages: (n) => `Pages: ${n}`,
       imagesTitle: 'Images',
-      imagesMeta: (found, compressed, resized) =>
+      imagesMeta: (found, compressed, resized, scansOptimized = 0) =>
         found === 0
           ? 'No images found'
-          : `Found: ${found} • Compressed: ${compressed} • Resized: ${resized}`,
+          : `Found: ${found} • Compressed: ${compressed} • Resized: ${resized}` +
+            (scansOptimized > 0 ? ` • Scans enhanced: ${scansOptimized}` : ''),
       fontsTitle: 'Fonts',
       fontsMeta: (opt) =>
         opt === 0 ? 'No changes' : `Streams optimized: ${opt}`,
