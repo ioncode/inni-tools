@@ -33,7 +33,7 @@ const (
 	maxPhotoColorRatio = 0.22
 
 	// Пороги определения цветного акцента (общие со слоем упаковки).
-	scanSatLimit = 24
+	scanSatLimit = 15
 	MinColorVal  = 45
 	MaxInkLum    = 238
 
