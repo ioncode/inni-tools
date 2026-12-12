@@ -32,7 +32,7 @@ type inkTracker struct {
 // add распределяет цветной пиксель в корзину синих или красных чернил.
 func (t *inkTracker) add(r, g, b uint8) {
 	switch {
-	case b > r:
+	case b > r || g > r:
 		t.blue.add(r, g, b)
 	case r > g:
 		t.red.add(r, g, b)
