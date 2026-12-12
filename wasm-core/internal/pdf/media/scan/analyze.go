@@ -22,8 +22,7 @@ func Analyze(img image.Image) Analysis {
 
 	var hist [histSize]int
 	var totalSamples int
-	var accentCount int
-	var sumR, sumG, sumB int64
+	var inks inkTracker
 
 	for y := bounds.Min.Y; y < bounds.Max.Y; y += sampleStep {
 		for x := bounds.Min.X; x < bounds.Max.X; x += sampleStep {
@@ -35,11 +34,9 @@ func Analyze(img image.Image) Analysis {
 			hi := max(r, max(g, b))
 			lo := min(r, min(g, b))
 			if int(hi)-int(lo) > scanSatLimit && hi > MinColorVal && lum < MaxInkLum {
-				accentCount++
-				sumR += int64(r)
-				sumG += int64(g)
-				sumB += int64(b)
+				inks.add(r, g, b)
 			}
+
 		}
 	}
 
@@ -47,7 +44,7 @@ func Analyze(img image.Image) Analysis {
 		return Analysis{}
 	}
 
-	if float64(accentCount)/float64(totalSamples) > maxPhotoColorRatio {
+	if float64(inks.total())/float64(totalSamples) > maxPhotoColorRatio {
 		return Analysis{}
 	}
 
@@ -84,20 +81,7 @@ func Analyze(img image.Image) Analysis {
 		darkSamples += hist[lvl]
 	}
 
-	var hasAccent bool
-	var accentRGB [RGBCount]uint8
-	if accentCount > 0 && darkSamples > 0 {
-		if float64(accentCount)/float64(darkSamples) >= minAccentRatio {
-			hasAccent = true
-			cnt := int64(accentCount)
-			rawAccent := [RGBCount]uint8{
-				uint8(sumR / cnt),
-				uint8(sumG / cnt),
-				uint8(sumB / cnt),
-			}
-			accentRGB = BoostInkColor(rawAccent)
-		}
-	}
+	accentRGB, hasAccent := inks.resolve(darkSamples)
 
 	return Analysis{
 		IsScan:     true,
