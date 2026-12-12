@@ -33,9 +33,10 @@ const (
 	maxPhotoColorRatio = 0.22
 
 	// Пороги определения цветного акцента (общие со слоем упаковки).
-	scanSatLimit = 15
-	MinColorVal  = 45
-	MaxInkLum    = 238
+	scanSatLimit   = 15
+	BlueInkMinDiff = 7
+	MinColorVal    = 45
+	MaxInkLum      = 238
 
 	// Минимальная доля цветных пикселей от всех тёмных пикселей для включения режима акцента.
 	minAccentRatio = 0.002
