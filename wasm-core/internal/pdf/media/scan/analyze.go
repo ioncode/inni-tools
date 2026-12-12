@@ -33,7 +33,9 @@ func Analyze(img image.Image) Analysis {
 
 			hi := max(r, max(g, b))
 			lo := min(r, min(g, b))
-			if int(hi)-int(lo) > scanSatLimit && hi > MinColorVal && lum < MaxInkLum {
+			isColorInk := (int(hi)-int(lo) > scanSatLimit && hi > MinColorVal) ||
+				(b > r && b >= g && int(b)-int(r) >= BlueInkMinDiff)
+			if isColorInk && lum < MaxInkLum {
 				inks.add(r, g, b)
 			}
 
