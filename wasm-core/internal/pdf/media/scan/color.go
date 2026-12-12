@@ -30,3 +30,14 @@ func CalcLuma(r, g, b uint8) uint8 {
 	num := int(r)*lumaWeightR + int(g)*lumaWeightG + int(b)*lumaWeightB + lumaRoundBias
 	return uint8(num / lumaScale)
 }
+
+// BoostInkColor делает бледные чернила печати или подписи более насыщенными и читаемыми на белом фоне.
+func BoostInkColor(c [RGBCount]uint8) [RGBCount]uint8 {
+	var out [RGBCount]uint8
+	for i := range RGBCount {
+		diff := maxLumaVal - int(c[i])
+		val := max(maxLumaVal-diff*inkBoostMultiplier, minInkChannelVal)
+		out[i] = uint8(val)
+	}
+	return out
+}

@@ -43,4 +43,9 @@ const (
 	// Вспомогательные границы для алгоритма Отсу.
 	minLumaVal = 0
 	maxLumaVal = 255
+
+	// Параметры усиления насыщенности бледных чернил (печати, подписи).
+	maxChannelVal      = 255
+	inkBoostMultiplier = 2
+	minInkChannelVal   = 20
 )

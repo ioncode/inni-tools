@@ -14,11 +14,16 @@ func packTwoBitIndexed(img image.Image, thresh uint8, accent [scan.RGBCount]uint
 	stride := (w + pxPerByte2 - 1) / pxPerByte2
 	packed := make([]byte, stride*h)
 
+	fourthR, fourthG, fourthB := accent[chR], accent[chG], accent[chB]
+	if !hasAccent {
+		fourthR, fourthG, fourthB = palLightGray, palLightGray, palLightGray
+	}
+
 	palette := []byte{
 		palWhite, palWhite, palWhite,
 		palDarkGray, palDarkGray, palDarkGray,
 		palBlack, palBlack, palBlack,
-		accent[chR], accent[chG], accent[chB],
+		fourthR, fourthG, fourthB,
 	}
 
 	lumaLUT := buildLumaLUT(thresh, hasAccent)

@@ -12,9 +12,10 @@ const (
 	minLumaVal    = 0
 
 	// Значения базовых оттенков серого в 2-битной палитре.
-	palWhite    = 255
-	palDarkGray = 85
-	palBlack    = 0
+	palWhite     = 255
+	palDarkGray  = 85
+	palBlack     = 0
+	palLightGray = 170
 
 	// Индексы цветов в 2-битной палитре (0..3).
 	idxWhite      uint8 = 0

@@ -69,11 +69,12 @@ func Analyze(img image.Image) Analysis {
 		if float64(accentCount)/float64(darkSamples) >= minAccentRatio {
 			hasAccent = true
 			cnt := int64(accentCount)
-			accentRGB = [RGBCount]uint8{
+			rawAccent := [RGBCount]uint8{
 				uint8(sumR / cnt),
 				uint8(sumG / cnt),
 				uint8(sumB / cnt),
 			}
+			accentRGB = BoostInkColor(rawAccent)
 		}
 	}
 
