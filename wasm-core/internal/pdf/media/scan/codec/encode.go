@@ -35,7 +35,7 @@ func Encode(img image.Image, analysis scan.Analysis) (EncodeResult, error) {
 	raw, palette := packTwoBitIndexed(img, analysis.Threshold, analysis.AccentRGB, analysis.HasAccent)
 
 	var compressed bytes.Buffer
-	zw, err := zlib.NewWriterLevel(&compressed, zlib.BestCompression)
+	zw, err := zlib.NewWriterLevel(&compressed, zlibCompressionLevel)
 	if err != nil {
 		return EncodeResult{}, fmt.Errorf("codec: zlib init failed: %w", err)
 	}
