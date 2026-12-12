@@ -1,6 +1,9 @@
 package scan
 
-import "image"
+import (
+	"image"
+	"image/color"
+)
 
 // ExtractRGB извлекает 8-битные компоненты R, G, B пикселя без аллокации интерфейса color.Color.
 func ExtractRGB(img image.Image, x, y int) (uint8, uint8, uint8) {
@@ -12,9 +15,9 @@ func ExtractRGB(img image.Image, x, y int) (uint8, uint8, uint8) {
 		off := src.PixOffset(x, y)
 		return src.Pix[off+chR], src.Pix[off+chG], src.Pix[off+chB]
 	case *image.YCbCr:
-		off := src.YOffset(x, y)
-		v := src.Y[off]
-		return v, v, v
+		yOff := src.YOffset(x, y)
+		cOff := src.COffset(x, y)
+		return color.YCbCrToRGB(src.Y[yOff], src.Cb[cOff], src.Cr[cOff])
 	case *image.Gray:
 		off := src.PixOffset(x, y)
 		v := src.Pix[off]
