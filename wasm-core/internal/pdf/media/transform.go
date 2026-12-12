@@ -148,7 +148,7 @@ func transformAndEncodeScan(img image.Image, maxDim int) (
 
 	targetW, targetH := computeTargetDimensions(srcW, srcH, scanMaxDim)
 	if targetW != srcW || targetH != srcH {
-		opaqueImg = resizeImage(opaqueImg, targetW, targetH)
+		opaqueImg = resizeScanImage(opaqueImg, targetW, targetH)
 		wasResized = true
 	}
 
@@ -169,4 +169,12 @@ func transformAndEncodeScan(img image.Image, maxDim int) (
 	}
 
 	return res.Data, res.Width, res.Height, res.BitsPerComponent, cs, res.Palette, true, wasResized, nil
+}
+
+// resizeScanImage быстро масштабирует скан с использованием целочисленного ApproxBiLinear
+// и прямой записи (draw.Src), избегая тяжёлой бикубической интерполяции CatmullRom.
+func resizeScanImage(src image.Image, dstW, dstH int) image.Image {
+	dst := image.NewRGBA(image.Rect(0, 0, dstW, dstH))
+	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
+	return dst
 }
