@@ -12,10 +12,11 @@ import (
 
 // Options задаёт параметры оптимизации растровых изображений в PDF.
 type Options struct {
-	Enabled       bool // Включена ли оптимизация
-	MaxDim        int  // Максимальная длина стороны в пикселях (0 — без изменений)
-	JPEGQuality   int  // Качество JPEG (1–100)
-	OptimizeScans bool // Оптимизация сканов в бинаризированные изображения
+	Enabled             bool // Включена ли оптимизация
+	MaxDim              int  // Максимальная длина стороны в пикселях (0 — без изменений)
+	JPEGQuality         int  // Качество JPEG (1–100)
+	OptimizeScans       bool // Оптимизация сканов в бинаризированные изображения
+	ScanBestCompression bool // Максимальный уровень сжатия Flate для сканов
 }
 
 // Compress находит растровые XObject Image в контексте PDF и пережимает их через конвейер pipeline.
@@ -52,8 +53,10 @@ func Compress(ctx *model.Context, opts Options) Stats {
 		EncodeJPEG: func(img image.Image, c pipeline.EncodeConfig) ([]byte, int, int, bool, error) {
 			return transformAndEncodeJPEG(img, encodeOptions{MaxDim: c.MaxDim, Quality: c.JPEGQuality})
 		},
-		ReplaceJPEG:       replaceWithJPEG,
-		EncodeScan:        transformAndEncodeScan,
+		ReplaceJPEG: replaceWithJPEG,
+		EncodeScan: func(img image.Image, maxDim int) ([]byte, int, int, int, types.Object, []byte, bool, bool, error) {
+			return transformAndEncodeScan(img, maxDim, opts.ScanBestCompression)
+		},
 		ReplaceScan:       replaceWithScan,
 		ReplaceFlate:      replaceWithFlateGray,
 		RecordSuccess:     stats.recordSuccess,

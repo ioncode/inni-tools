@@ -50,10 +50,11 @@ func getProfile(mode string) ModeProfile {
 			},
 			Fonts: fonts.Options{RecompressStreams: true},
 			Media: media.Options{
-				MaxDim:        maxModeMaxDim,
-				JPEGQuality:   maxModeJPEGQuality,
-				Enabled:       true,
-				OptimizeScans: true,
+				MaxDim:              maxModeMaxDim,
+				JPEGQuality:         maxModeJPEGQuality,
+				Enabled:             true,
+				OptimizeScans:       true,
+				ScanBestCompression: true,
 			},
 		}
 	default:

@@ -5,7 +5,6 @@ import (
 	"compress/zlib"
 	"fmt"
 	"image"
-	"time"
 
 	"github.com/ioncode/inni-tools/internal/pdf/media/scan"
 )
@@ -25,7 +24,7 @@ type EncodeResult struct {
 }
 
 // Encode выполняет 2-битную палитризацию изображения и сжимает поток в zlib (FlateDecode).
-func Encode(img image.Image, analysis scan.Analysis) (EncodeResult, error) {
+func Encode(img image.Image, analysis scan.Analysis, bestCompression bool) (EncodeResult, error) {
 	if img == nil || !analysis.IsScan {
 		return EncodeResult{}, fmt.Errorf("codec: invalid image or non-scan analysis")
 	}
@@ -33,13 +32,15 @@ func Encode(img image.Image, analysis scan.Analysis) (EncodeResult, error) {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 
-	tPack := time.Now()
 	raw, palette := packTwoBitIndexed(img, analysis.Threshold, analysis.AccentRGB, analysis.HasAccent)
-	packDur := time.Since(tPack)
 
-	tZlib := time.Now()
+	level := zlibCompressionLevel
+	if bestCompression {
+		level = zlib.BestCompression
+	}
+
 	var compressed bytes.Buffer
-	zw, err := zlib.NewWriterLevel(&compressed, zlibCompressionLevel)
+	zw, err := zlib.NewWriterLevel(&compressed, level)
 	if err != nil {
 		return EncodeResult{}, fmt.Errorf("codec: zlib init failed: %w", err)
 	}
@@ -50,9 +51,6 @@ func Encode(img image.Image, analysis scan.Analysis) (EncodeResult, error) {
 	if err := zw.Close(); err != nil {
 		return EncodeResult{}, fmt.Errorf("codec: zlib close failed: %w", err)
 	}
-
-	fmt.Printf("[codec-debug] img=%T size=%dx%d pack=%v zlib=%v rawKB=%d outKB=%d\n",
-		img, w, h, packDur, time.Since(tZlib), len(raw)/1024, compressed.Len()/1024)
 
 	return EncodeResult{
 		Data:             compressed.Bytes(),
