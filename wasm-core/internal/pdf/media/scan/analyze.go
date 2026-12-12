@@ -1,6 +1,9 @@
 package scan
 
-import "image"
+import (
+	"fmt"
+	"image"
+)
 
 // Analysis содержит параметры, вычисленные при анализе отсканированной страницы.
 type Analysis struct {
@@ -84,6 +87,9 @@ func Analyze(img image.Image) Analysis {
 	}
 
 	accentRGB, hasAccent := inks.resolve(darkSamples)
+
+	fmt.Printf("[scan-debug] size=%dx%d white=%d otsu=%d thresh=%d dark=%d blue=%d red=%d hasAccent=%v accentRGB=%v\n",
+		w, h, whiteLevel, otsu, thresh, darkSamples, inks.blue.count, inks.red.count, hasAccent, accentRGB)
 
 	return Analysis{
 		IsScan:     true,
