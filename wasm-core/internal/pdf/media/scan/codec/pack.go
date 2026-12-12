@@ -40,7 +40,7 @@ func packTwoBitIndexed(img image.Image, thresh uint8, accent [scan.RGBCount]uint
 				hi := max(r, max(g, b))
 				lo := min(r, min(g, b))
 				isColorInk := (int(hi)-int(lo) > packSatLimit && hi > scan.MinColorVal) ||
-					(b > r && b >= g && int(b)-int(r) >= scan.BlueInkMinDiff)
+					(max(g, b) > r && int(max(g, b))-int(r) >= scan.BlueInkMinDiff)
 				if isColorInk && luma < scan.MaxInkLum {
 					colorIdx = idxAccentGray
 				} else {
