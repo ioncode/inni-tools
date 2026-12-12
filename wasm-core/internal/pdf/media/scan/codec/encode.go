@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"fmt"
 	"image"
+	"time"
 
 	"github.com/ioncode/inni-tools/internal/pdf/media/scan"
 )
@@ -32,8 +33,11 @@ func Encode(img image.Image, analysis scan.Analysis) (EncodeResult, error) {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 
+	tPack := time.Now()
 	raw, palette := packTwoBitIndexed(img, analysis.Threshold, analysis.AccentRGB, analysis.HasAccent)
+	packDur := time.Since(tPack)
 
+	tZlib := time.Now()
 	var compressed bytes.Buffer
 	zw, err := zlib.NewWriterLevel(&compressed, zlibCompressionLevel)
 	if err != nil {
@@ -46,6 +50,9 @@ func Encode(img image.Image, analysis scan.Analysis) (EncodeResult, error) {
 	if err := zw.Close(); err != nil {
 		return EncodeResult{}, fmt.Errorf("codec: zlib close failed: %w", err)
 	}
+
+	fmt.Printf("[codec-debug] img=%T size=%dx%d pack=%v zlib=%v rawKB=%d outKB=%d\n",
+		img, w, h, packDur, time.Since(tZlib), len(raw)/1024, compressed.Len()/1024)
 
 	return EncodeResult{
 		Data:             compressed.Bytes(),

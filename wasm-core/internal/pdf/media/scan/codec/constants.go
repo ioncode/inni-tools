@@ -15,7 +15,8 @@ const (
 	pxOffset1    = 1
 	pxOffset2    = 2
 	pxOffset3    = 3
-	bytesPerRGBA = 4
+	subShiftNone = 0
+	subShiftHalf = 1
 
 	// Уровень сжатия FlateDecode (оптимальный баланс скорости и размера для WASM).
 	zlibCompressionLevel = zlib.DefaultCompression
