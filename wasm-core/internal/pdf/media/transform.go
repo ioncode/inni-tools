@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 
 	"github.com/ioncode/inni-tools/internal/pdf/media/scan"
+	"github.com/ioncode/inni-tools/internal/pdf/media/scan/codec"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 	"golang.org/x/image/draw"
 )
@@ -151,7 +152,7 @@ func transformAndEncodeScan(img image.Image, maxDim int) (
 		wasResized = true
 	}
 
-	res, err := scan.Encode(opaqueImg, analysis)
+	res, err := codec.Encode(opaqueImg, analysis)
 	if err != nil {
 		return nil, 0, 0, 0, nil, nil, true, wasResized, fmt.Errorf("media: scan encode failed: %w", err)
 	}
