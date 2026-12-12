@@ -26,6 +26,8 @@ func Analyze(img image.Image) Analysis {
 	var hist [histSize]int
 	var totalSamples int
 	var inks inkTracker
+	var maxDiff int
+	var sampleR, sampleG, sampleB uint8
 
 	for y := bounds.Min.Y; y < bounds.Max.Y; y += sampleStep {
 		for x := bounds.Min.X; x < bounds.Max.X; x += sampleStep {
@@ -36,6 +38,12 @@ func Analyze(img image.Image) Analysis {
 
 			hi := max(r, max(g, b))
 			lo := min(r, min(g, b))
+			if lum < MaxInkLum {
+				if d := int(hi) - int(lo); d > maxDiff {
+					maxDiff, sampleR, sampleG, sampleB = d, r, g, b
+				}
+			}
+
 			isColorInk := (int(hi)-int(lo) > scanSatLimit && hi > MinColorVal) ||
 				(max(g, b) > r && int(max(g, b))-int(r) >= BlueInkMinDiff)
 			if isColorInk && lum < MaxInkLum {
@@ -88,8 +96,8 @@ func Analyze(img image.Image) Analysis {
 
 	accentRGB, hasAccent := inks.resolve(darkSamples)
 
-	fmt.Printf("[scan-debug] size=%dx%d white=%d otsu=%d thresh=%d dark=%d blue=%d red=%d hasAccent=%v accentRGB=%v\n",
-		w, h, whiteLevel, otsu, thresh, darkSamples, inks.blue.count, inks.red.count, hasAccent, accentRGB)
+	fmt.Printf("[scan-debug] size=%dx%d white=%d otsu=%d thresh=%d dark=%d blue=%d red=%d maxDiff=%d sampleRGB=[%d %d %d]\n",
+		w, h, whiteLevel, otsu, thresh, darkSamples, inks.blue.count, inks.red.count, maxDiff, sampleR, sampleG, sampleB)
 
 	return Analysis{
 		IsScan:     true,
