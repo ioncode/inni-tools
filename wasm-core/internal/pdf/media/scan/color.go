@@ -28,10 +28,10 @@ func ExtractRGB(img image.Image, x, y int) (uint8, uint8, uint8) {
 	}
 }
 
-// CalcLuma вычисляет воспринимаемую яркость пикселя (0..255) по стандарту Rec. 601.
+// CalcLuma вычисляет яркость пикселя (0..255) через быстрый 16-битный сдвиг без деления.
 func CalcLuma(r, g, b uint8) uint8 {
 	num := int(r)*lumaWeightR + int(g)*lumaWeightG + int(b)*lumaWeightB + lumaRoundBias
-	return uint8(num / lumaScale)
+	return uint8(num >> lumaShift)
 }
 
 // BoostInkColor делает бледные чернила печати или подписи более насыщенными и читаемыми на белом фоне.
