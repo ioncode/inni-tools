@@ -38,9 +38,14 @@ func packTwoBitIndexed(img image.Image, thresh uint8, accent [scan.RGBCount]uint
 	packed := make([]byte, stride*b.Dy())
 	cls := newPixelClassifier(thresh, hasAccent)
 
-	if ycbcr, ok := img.(*image.YCbCr); ok {
-		packYCbCr(ycbcr, packed, stride, &cls)
-	} else {
+	switch src := img.(type) {
+	case *image.RGBA:
+		packRGBA(src.Pix, src.Stride, src.Rect, b, packed, stride, &cls)
+	case *image.NRGBA:
+		packRGBA(src.Pix, src.Stride, src.Rect, b, packed, stride, &cls)
+	case *image.YCbCr:
+		packYCbCr(src, packed, stride, &cls)
+	default:
 		packGeneric(img, packed, stride, &cls)
 	}
 

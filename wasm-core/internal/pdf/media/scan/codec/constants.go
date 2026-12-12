@@ -49,4 +49,11 @@ const (
 	aaLowPad    = 22
 	aaHighPad   = 44
 	aaGrayHiPad = 44
+
+	// Смещения байтов для группы из 4 пикселей в 32-битном буфере (RGBA / NRGBA).
+	bytesPerRGBA = 4
+	pxBytes1     = 4
+	pxBytes2     = 8
+	pxBytes3     = 12
+	pxBytes4     = 16
 )
