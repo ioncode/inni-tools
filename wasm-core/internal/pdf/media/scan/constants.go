@@ -5,17 +5,19 @@ const (
 	histSize   = 256
 	shift16To8 = 8
 
-	// Коэффициенты расчёта яркости по стандарту Rec. 601 (в тысячных долях).
-	lumaWeightR   = 299
-	lumaWeightG   = 587
-	lumaWeightB   = 114
-	lumaRoundBias = 500
-	lumaScale     = 1000
+	// Коэффициенты расчёта яркости по стандарту Rec. 601
+	lumaWeightR   = 19595
+	lumaWeightG   = 38470
+	lumaWeightB   = 7471
+	lumaRoundBias = 32768
+	lumaShift     = 16
 
 	// Геометрия и параметры субдискретизации при анализе страницы.
-	minScanDim     = 64
-	sampleStep     = 4
-	minSampleCount = 100
+	minScanDim        = 64
+	minSampleStep     = 4
+	targetGridDivisor = 700
+	bytesPerRGBA      = 4
+	minSampleCount    = 100
 
 	// Процентиль для определения яркости фона бумаги (белой точки).
 	paperPercentile = 0.90
@@ -48,7 +50,6 @@ const (
 	chB      = 2
 
 	// Вспомогательные границы для алгоритма Отсу.
-	minLumaVal = 0
 	maxLumaVal = 255
 
 	// Параметры усиления насыщенности бледных чернил (печати, подписи).
