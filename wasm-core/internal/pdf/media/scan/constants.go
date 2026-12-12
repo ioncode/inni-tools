@@ -12,7 +12,8 @@ const (
 	lumaRoundBias = 500
 	lumaScale     = 1000
 
-	// Параметры субдискретизации при анализе страницы.
+	// Геометрия и параметры субдискретизации при анализе страницы.
+	minScanDim     = 64
 	sampleStep     = 4
 	minSampleCount = 100
 
@@ -23,8 +24,13 @@ const (
 	paperCutMin = 0.68
 	paperCutMax = 0.84
 
-	// Минимальный контраст между бумагой и чернилами для признания страницы сканом.
-	minScanContrast = 35
+	// Пороги гистограммы для отделения сканов от фотографий и полутоновых иллюстраций.
+	minScanContrast    = 35
+	otsuBandOffset     = 25
+	minBackgroundRatio = 0.50
+	minForegroundRatio = 0.004
+	maxMidtoneRatio    = 0.24
+	maxPhotoColorRatio = 0.22
 
 	// Пороги определения цветного акцента (общие со слоем упаковки).
 	scanSatLimit = 38
@@ -45,7 +51,6 @@ const (
 	maxLumaVal = 255
 
 	// Параметры усиления насыщенности бледных чернил (печати, подписи).
-	maxChannelVal      = 255
 	inkBoostMultiplier = 2
 	minInkChannelVal   = 20
 )

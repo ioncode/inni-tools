@@ -16,7 +16,7 @@ type Analysis struct {
 func Analyze(img image.Image) Analysis {
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
-	if w <= 0 || h <= 0 {
+	if w < minScanDim || h < minScanDim {
 		return Analysis{}
 	}
 
@@ -47,8 +47,29 @@ func Analyze(img image.Image) Analysis {
 		return Analysis{}
 	}
 
+	if float64(accentCount)/float64(totalSamples) > maxPhotoColorRatio {
+		return Analysis{}
+	}
+
 	whiteLevel := findPercentile(hist, totalSamples, paperPercentile)
 	otsu := otsuThreshold(hist, totalSamples)
+
+	var bgCnt, fgCnt, midCnt int
+	lowBand, highBand := int(otsu)-otsuBandOffset, int(otsu)+otsuBandOffset
+	for lvl, cnt := range hist {
+		switch {
+		case lvl < lowBand:
+			fgCnt += cnt
+		case lvl > highBand:
+			bgCnt += cnt
+		default:
+			midCnt += cnt
+		}
+	}
+	totF := float64(totalSamples)
+	if float64(bgCnt)/totF < minBackgroundRatio || float64(fgCnt)/totF < minForegroundRatio || float64(midCnt)/totF > maxMidtoneRatio {
+		return Analysis{}
+	}
 
 	lowBound := uint8(float64(whiteLevel) * paperCutMin)
 	highBound := uint8(float64(whiteLevel) * paperCutMax)
