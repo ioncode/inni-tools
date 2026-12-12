@@ -14,7 +14,8 @@ import (
 )
 
 const (
-	minScanMaxDim = 3200
+	minScanMaxDim     = 3200
+	maxModeScanMaxDim = 2400
 )
 
 // encodeOptions задаёт параметры масштабирования и сжатия изображения.
@@ -114,7 +115,7 @@ func isOpaque(img image.Image) bool {
 
 // transformAndEncodeScan проверяет, является ли изображение сканом документа,
 // и при необходимости масштабирует и сжимает его в 1-bit Gray или 2-bit Indexed Flate.
-func transformAndEncodeScan(img image.Image, maxDim int) (
+func transformAndEncodeScan(img image.Image, maxDim int, bestCompression bool) (
 	data []byte,
 	width, height, bpc int,
 	cs types.Object,
@@ -141,9 +142,14 @@ func transformAndEncodeScan(img image.Image, maxDim int) (
 	// Убираем прозрачность наложением на белый фон перед бинаризацией/палитризацией
 	opaqueImg := flattenOnWhite(img)
 
+	scanLimit := minScanMaxDim
+	if bestCompression {
+		scanLimit = maxModeScanMaxDim
+	}
+
 	scanMaxDim := maxDim
-	if scanMaxDim > 0 && scanMaxDim < minScanMaxDim {
-		scanMaxDim = minScanMaxDim
+	if scanMaxDim > 0 && scanMaxDim < scanLimit {
+		scanMaxDim = scanLimit
 	}
 
 	targetW, targetH := computeTargetDimensions(srcW, srcH, scanMaxDim)
@@ -152,7 +158,7 @@ func transformAndEncodeScan(img image.Image, maxDim int) (
 		wasResized = true
 	}
 
-	res, err := codec.Encode(opaqueImg, analysis)
+	res, err := codec.Encode(opaqueImg, analysis, bestCompression)
 	if err != nil {
 		return nil, 0, 0, 0, nil, nil, true, wasResized, fmt.Errorf("media: scan encode failed: %w", err)
 	}
