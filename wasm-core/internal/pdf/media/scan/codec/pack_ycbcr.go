@@ -5,32 +5,48 @@ import (
 	"image/color"
 )
 
-// packYCbCr упаковывает изображение формата YCbCr в 2-битный индексированный поток
-// группами по 4 пикселя на байт без аллокаций и повторных вызовов интерфейса.
+func ycbcrShifts(ratio image.YCbCrSubsampleRatio) (xShift, yShift uint) {
+	switch ratio {
+	case image.YCbCrSubsampleRatio444:
+		return subShiftNone, subShiftNone
+	case image.YCbCrSubsampleRatio422:
+		return subShiftHalf, subShiftNone
+	default:
+		return subShiftHalf, subShiftHalf
+	}
+}
+
 func packYCbCr(src *image.YCbCr, packed []byte, stride int, cls *pixelClassifier) {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	alignedW := w &^ maskTwoBit
+	xShift, yShift := ycbcrShifts(src.SubsampleRatio)
+	cMinX := src.Rect.Min.X >> xShift
+	cMinY := src.Rect.Min.Y >> yShift
 
 	for y := range h {
 		srcY := b.Min.Y + y
-		yRow := (srcY - src.Rect.Min.Y) * src.YStride
+		yBase := (srcY-src.Rect.Min.Y)*src.YStride - src.Rect.Min.X
+		cBase := ((srcY>>yShift)-cMinY)*src.CStride - cMinX
 		dst := packed[y*stride:]
 		byteIdx := 0
 
 		for x := 0; x < alignedW; x += pxPerByte2 {
 			sx := b.Min.X + x
-			cOff0 := src.COffset(sx, srcY)
-			r0, g0, b0 := color.YCbCrToRGB(src.Y[yRow+sx-src.Rect.Min.X], src.Cb[cOff0], src.Cr[cOff0])
+			c0 := cBase + (sx >> xShift)
+			r0, g0, b0 := color.YCbCrToRGB(src.Y[yBase+sx], src.Cb[c0], src.Cr[c0])
 
-			cOff1 := src.COffset(sx+pxOffset1, srcY)
-			r1, g1, b1 := color.YCbCrToRGB(src.Y[yRow+sx+pxOffset1-src.Rect.Min.X], src.Cb[cOff1], src.Cr[cOff1])
+			sx1 := sx + pxOffset1
+			c1 := cBase + (sx1 >> xShift)
+			r1, g1, b1 := color.YCbCrToRGB(src.Y[yBase+sx1], src.Cb[c1], src.Cr[c1])
 
-			cOff2 := src.COffset(sx+pxOffset2, srcY)
-			r2, g2, b2 := color.YCbCrToRGB(src.Y[yRow+sx+pxOffset2-src.Rect.Min.X], src.Cb[cOff2], src.Cr[cOff2])
+			sx2 := sx + pxOffset2
+			c2 := cBase + (sx2 >> xShift)
+			r2, g2, b2 := color.YCbCrToRGB(src.Y[yBase+sx2], src.Cb[c2], src.Cr[c2])
 
-			cOff3 := src.COffset(sx+pxOffset3, srcY)
-			r3, g3, b3 := color.YCbCrToRGB(src.Y[yRow+sx+pxOffset3-src.Rect.Min.X], src.Cb[cOff3], src.Cr[cOff3])
+			sx3 := sx + pxOffset3
+			c3 := cBase + (sx3 >> xShift)
+			r3, g3, b3 := color.YCbCrToRGB(src.Y[yBase+sx3], src.Cb[c3], src.Cr[c3])
 
 			dst[byteIdx] = (cls.index(r0, g0, b0) << shiftPx0) |
 				(cls.index(r1, g1, b1) << shiftPx1) |
@@ -41,8 +57,8 @@ func packYCbCr(src *image.YCbCr, packed []byte, stride int, cls *pixelClassifier
 
 		for x := alignedW; x < w; x++ {
 			sx := b.Min.X + x
-			cOff := src.COffset(sx, srcY)
-			r, g, bl := color.YCbCrToRGB(src.Y[yRow+sx-src.Rect.Min.X], src.Cb[cOff], src.Cr[cOff])
+			cOff := cBase + (sx >> xShift)
+			r, g, bl := color.YCbCrToRGB(src.Y[yBase+sx], src.Cb[cOff], src.Cr[cOff])
 			shift := uint(maxShift2 - (x&maskTwoBit)*bitsTwoBit)
 			dst[byteIdx] |= cls.index(r, g, bl) << shift
 		}
