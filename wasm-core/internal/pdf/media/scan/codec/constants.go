@@ -13,7 +13,7 @@ const (
 
 	// Значения базовых оттенков серого в 2-битной палитре.
 	palWhite     = 255
-	palDarkGray  = 85
+	palDarkGray  = 145
 	palBlack     = 0
 	palLightGray = 170
 
@@ -32,7 +32,7 @@ const (
 	packSatLimit = 14
 
 	// Отступы от порога Отсу для сглаживания контуров (антиалиасинга).
-	aaLowPad    = 18
-	aaHighPad   = 18
-	aaGrayHiPad = 36
+	aaLowPad    = 22
+	aaHighPad   = 44
+	aaGrayHiPad = 44
 )
