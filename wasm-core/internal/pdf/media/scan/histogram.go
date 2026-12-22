@@ -13,10 +13,29 @@ func findPercentile(hist [histSize]int, total int, pct float64) uint8 {
 	return maxLumaVal
 }
 
-// hasScanHistogramProfile проверяет, что гистограмма имеет выраженный фон бумаги,
-// достаточную долю текста и не содержит избытка полутонов, характерного для фотографий.
-func hasScanHistogramProfile(hist [histSize]int, total int, otsu uint8) bool {
-	var bgCnt, fgCnt, midCnt int
+// evaluateHistogram проверяет профиль гистограммы и возвращает флаг скана и долю полутонов.
+func evaluateHistogram(hist [histSize]int, total int, otsu uint8) (bool, float64) {
+	bgCnt, fgCnt, midCnt := countBands(hist, otsu)
+	totF := float64(total)
+	midRatio := float64(midCnt) / totF
+	valid := float64(bgCnt)/totF >= minBackgroundRatio &&
+		float64(fgCnt)/totF >= minForegroundRatio &&
+		midRatio <= maxMidtoneRatio
+	return valid, midRatio
+}
+
+// countDarkSamples возвращает число сэмплов, яркость которых ниже заданного порога.
+func countDarkSamples(hist [histSize]int, thresh uint8) int {
+	var dark int
+	for lvl := range int(thresh) {
+		dark += hist[lvl]
+	}
+	return dark
+}
+
+// countBands подсчитывает количество сэмплов в трёх зонах яркости относительно порога Отсу:
+// передний план (текст/линии), фон бумаги и переходная полоса полутонов.
+func countBands(hist [histSize]int, otsu uint8) (bgCnt, fgCnt, midCnt int) {
 	lowBand := int(otsu) - otsuBandOffset
 	highBand := int(otsu) + otsuBandOffset
 
@@ -30,18 +49,5 @@ func hasScanHistogramProfile(hist [histSize]int, total int, otsu uint8) bool {
 			midCnt += cnt
 		}
 	}
-
-	totF := float64(total)
-	return float64(bgCnt)/totF >= minBackgroundRatio &&
-		float64(fgCnt)/totF >= minForegroundRatio &&
-		float64(midCnt)/totF <= maxMidtoneRatio
-}
-
-// countDarkSamples возвращает число сэмплов, яркость которых ниже заданного порога.
-func countDarkSamples(hist [histSize]int, thresh uint8) int {
-	var dark int
-	for lvl := range int(thresh) {
-		dark += hist[lvl]
-	}
-	return dark
+	return bgCnt, fgCnt, midCnt
 }

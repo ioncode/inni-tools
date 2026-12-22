@@ -2,35 +2,52 @@ package codec
 
 import "github.com/ioncode/inni-tools/internal/pdf/media/scan"
 
-// pixelClassifier определяет индекс цвета в 2-битной палитре (0..3)
-// на основе таблицы яркости и правил детекции цветного акцента.
 type pixelClassifier struct {
 	lut       [lumaTableSize]uint8
+	bits      int
+	cut       uint8
+	paper     uint8
 	hasAccent bool
 }
 
-// newPixelClassifier инициализирует классификатор с предрасчитанной таблицей яркости.
-func newPixelClassifier(thresh uint8, hasAccent bool) pixelClassifier {
+func newPixelClassifier(bits int, cut, paper uint8, hasAccent bool) pixelClassifier {
+	lut := buildLumaLUT2Bit(cut, paper, hasAccent)
+	if bits == scan.BitsPerComponent4Bit {
+		lut = buildLumaLUT4Bit(cut, paper, hasAccent)
+	}
 	return pixelClassifier{
-		lut:       buildLumaLUT(thresh, hasAccent),
+		lut:       lut,
+		bits:      bits,
+		cut:       cut,
+		paper:     paper,
 		hasAccent: hasAccent,
 	}
 }
 
-// index возвращает индекс цвета палитры для заданных компонент R, G, B.
 func (c *pixelClassifier) index(r, g, b uint8) uint8 {
-	luma := scan.CalcLuma(r, g, b)
+	lum := scan.CalcLuma(r, g, b)
 	if !c.hasAccent {
-		return c.lut[luma]
+		return c.lut[lum]
 	}
 
 	hi := max(r, max(g, b))
 	lo := min(r, min(g, b))
 	isColor := (int(hi)-int(lo) > packSatLimit && hi > scan.MinColorVal) ||
 		(b > r && b >= g && int(b)-int(r) >= scan.BlueInkMinDiff)
+	if isColor && lum < scan.MaxInkLum {
+		return c.accentSlot(lum)
+	}
+	return c.lut[lum]
+}
 
-	if isColor && luma < scan.MaxInkLum {
+// accentSlot возвращает слот палитры для цветного пикселя:
+// единичный индекс 3 для 2 бит или градацию 12..15 для 4 бит.
+func (c *pixelClassifier) accentSlot(lum uint8) uint8 {
+	if c.bits == scan.BitsPerComponent2Bit {
 		return idxAccentGray
 	}
-	return c.lut[luma]
+	rng := max(minLumaSpan, int(c.paper)-int(c.cut))
+	ink := max(minLumaVal, int(c.paper)-int(lum))
+	lvl := min(accentSlots4Bit-minLumaSpan, ink*accentSlots4Bit/rng)
+	return uint8(idxAccentBase4 + lvl)
 }

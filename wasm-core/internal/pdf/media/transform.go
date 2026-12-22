@@ -164,10 +164,11 @@ func transformAndEncodeScan(img image.Image, maxDim int, bestCompression bool) (
 	}
 
 	if res.Palette != nil {
+		maxPaletteIdx := len(res.Palette)/scan.RGBCount - 1
 		cs = types.Array{
 			types.Name("Indexed"),
 			types.Name("DeviceRGB"),
-			types.Integer(3),
+			types.Integer(maxPaletteIdx),
 			types.StringLiteral(string(res.Palette)),
 		}
 	} else {
