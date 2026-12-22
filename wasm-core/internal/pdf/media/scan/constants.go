@@ -20,7 +20,7 @@ const (
 	minSampleCount    = 100
 
 	// Процентиль для определения яркости фона бумаги (белой точки).
-	paperPercentile = 0.90
+	paperPercentile = 0.95
 
 	// Границы коридора для зажима порога Отсу относительно фона бумаги.
 	paperCutMin = 0.68
@@ -28,9 +28,9 @@ const (
 
 	// Пороги гистограммы для отделения сканов от фотографий и полутоновых иллюстраций.
 	minScanContrast    = 35
-	otsuBandOffset     = 25
+	otsuBandOffset     = 15
 	minBackgroundRatio = 0.50
-	minForegroundRatio = 0.004
+	minForegroundRatio = 0.001
 	maxMidtoneRatio    = 0.24
 	maxPhotoColorRatio = 0.
 
