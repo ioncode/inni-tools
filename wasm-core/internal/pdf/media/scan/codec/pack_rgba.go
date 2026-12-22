@@ -32,3 +32,27 @@ func packRGBA(pix []byte, strideIn int, rect, bounds image.Rectangle, packed []b
 		}
 	}
 }
+
+func packRGBA4(pix []byte, strideIn int, rect, bounds image.Rectangle, packed []byte, strideOut int, cls *pixelClassifier) {
+	w, h := bounds.Dx(), bounds.Dy()
+	alignedW := w &^ maskFourBit
+	xStart := (bounds.Min.X - rect.Min.X) * bytesPerRGBA
+
+	for y := range h {
+		off := (bounds.Min.Y+y-rect.Min.Y)*strideIn + xStart
+		dst := packed[y*strideOut:]
+		byteIdx := 0
+
+		for x := 0; x < alignedW; x += pxPerByte4 {
+			i0 := cls.index(pix[off+chR], pix[off+chG], pix[off+chB])
+			i1 := cls.index(pix[off+pxBytes1+chR], pix[off+pxBytes1+chG], pix[off+pxBytes1+chB])
+			dst[byteIdx] = (i0 << shiftHighNib) | i1
+			byteIdx++
+			off += pxBytes2
+		}
+
+		if alignedW < w {
+			dst[byteIdx] = cls.index(pix[off+chR], pix[off+chG], pix[off+chB]) << shiftHighNib
+		}
+	}
+}

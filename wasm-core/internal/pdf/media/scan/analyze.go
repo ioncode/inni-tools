@@ -3,11 +3,12 @@ package scan
 import "image"
 
 type Analysis struct {
-	IsScan     bool
-	Threshold  uint8
-	AccentRGB  [RGBCount]uint8
-	WhiteLevel uint8
-	HasAccent  bool
+	IsScan           bool
+	BitsPerComponent int
+	Threshold        uint8
+	AccentRGB        [RGBCount]uint8
+	WhiteLevel       uint8
+	HasAccent        bool
 }
 
 func Analyze(img image.Image) Analysis {
@@ -24,7 +25,8 @@ func Analyze(img image.Image) Analysis {
 
 	white := findPercentile(stats.hist, stats.total, paperPercentile)
 	otsu := otsuThreshold(stats.hist, stats.total)
-	if !hasScanHistogramProfile(stats.hist, stats.total, otsu) {
+	isScan, midRatio := evaluateHistogram(stats.hist, stats.total, otsu)
+	if !isScan {
 		return Analysis{}
 	}
 
@@ -36,11 +38,17 @@ func Analyze(img image.Image) Analysis {
 	dark := countDarkSamples(stats.hist, thresh)
 	accent, hasAccent := stats.inks.resolve(dark)
 
+	bpc := BitsPerComponent2Bit
+	if midRatio > simpleScanMaxMidtone {
+		bpc = BitsPerComponent4Bit
+	}
+
 	return Analysis{
-		IsScan:     true,
-		Threshold:  thresh,
-		AccentRGB:  accent,
-		WhiteLevel: white,
-		HasAccent:  hasAccent,
+		IsScan:           true,
+		Threshold:        thresh,
+		AccentRGB:        accent,
+		WhiteLevel:       white,
+		HasAccent:        hasAccent,
+		BitsPerComponent: bpc,
 	}
 }

@@ -64,3 +64,41 @@ func packYCbCr(src *image.YCbCr, packed []byte, stride int, cls *pixelClassifier
 		}
 	}
 }
+
+// packYCbCr4 упаковывает изображение YCbCr в 4-битный индексированный поток (2 пикселя на байт).
+func packYCbCr4(src *image.YCbCr, packed []byte, stride int, cls *pixelClassifier) {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	alignedW := w &^ maskFourBit
+	xShift, yShift := ycbcrShifts(src.SubsampleRatio)
+	cMinX := src.Rect.Min.X >> xShift
+	cMinY := src.Rect.Min.Y >> yShift
+
+	for y := range h {
+		srcY := b.Min.Y + y
+		yBase := (srcY-src.Rect.Min.Y)*src.YStride - src.Rect.Min.X
+		cBase := ((srcY>>yShift)-cMinY)*src.CStride - cMinX
+		dst := packed[y*stride:]
+		byteIdx := 0
+
+		for x := 0; x < alignedW; x += pxPerByte4 {
+			sx := b.Min.X + x
+			c0 := cBase + (sx >> xShift)
+			r0, g0, b0 := color.YCbCrToRGB(src.Y[yBase+sx], src.Cb[c0], src.Cr[c0])
+
+			sx1 := sx + pxOffset1
+			c1 := cBase + (sx1 >> xShift)
+			r1, g1, b1 := color.YCbCrToRGB(src.Y[yBase+sx1], src.Cb[c1], src.Cr[c1])
+
+			dst[byteIdx] = (cls.index(r0, g0, b0) << shiftHighNib) | cls.index(r1, g1, b1)
+			byteIdx++
+		}
+
+		if alignedW < w {
+			sx := b.Min.X + alignedW
+			cOff := cBase + (sx >> xShift)
+			r, g, bl := color.YCbCrToRGB(src.Y[yBase+sx], src.Cb[cOff], src.Cr[cOff])
+			dst[byteIdx] = cls.index(r, g, bl) << shiftHighNib
+		}
+	}
+}

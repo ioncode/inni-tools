@@ -1,37 +1,45 @@
 package codec
 
-// buildLumaLUT формирует таблицу из 256 записей для мгновенного сопоставления яркости индексу палитры.
-func buildLumaLUT(thresh uint8, hasAccent bool) [lumaTableSize]uint8 {
+func buildLumaLUT2Bit(thresh, white uint8, hasAccent bool) [lumaTableSize]uint8 {
 	var lut [lumaTableSize]uint8
-	lowCut := uint8(max(minLumaVal, int(thresh)-aaLowPad))
-	highCut := uint8(min(palWhite, int(thresh)+aaHighPad))
-	grayHighCut := uint8(min(palWhite, int(thresh)+aaGrayHiPad))
-
+	darkCut := max(minLumaVal, int(thresh)-aaLowPad)
+	paperCut := min(int(white)-paperSafePad, int(thresh)+aaHighPad)
 	for lvl := range lumaTableSize {
-		v := uint8(lvl)
-		if hasAccent {
-			switch {
-			case v >= highCut:
-				lut[lvl] = idxWhite
-			case v >= lowCut:
-				lut[lvl] = idxDarkGray
-			default:
-				lut[lvl] = idxBlack
-			}
-			continue
-		}
-
 		switch {
-		case v >= grayHighCut:
+		case lvl >= paperCut:
 			lut[lvl] = idxWhite
-		case v >= thresh:
-			lut[lvl] = idxAccentGray
-		case v >= lowCut:
-			lut[lvl] = idxDarkGray
-		default:
+		case lvl < darkCut:
 			lut[lvl] = idxBlack
+		case !hasAccent && lvl >= int(thresh):
+			lut[lvl] = idxAccentGray
+		default:
+			lut[lvl] = idxDarkGray
 		}
 	}
+	return lut
+}
 
+// buildLumaLUT4Bit формирует таблицу из 256 записей для квантования яркости в 4-битную шкалу (0..15).
+func buildLumaLUT4Bit(thresh, white uint8, hasAccent bool) [lumaTableSize]uint8 {
+	var lut [lumaTableSize]uint8
+	maxSlot := maxIndex4Bit
+	if hasAccent {
+		maxSlot = idxAccentBase4 - minSpan
+	}
+
+	lo := max(minLumaVal, int(thresh)-blackCutPad4)
+	hi := max(lo+minSpan, int(white)-paperSafePad)
+	span := hi - lo
+
+	for lvl := range lumaTableSize {
+		switch {
+		case lvl <= lo:
+			lut[lvl] = uint8(maxSlot)
+		case lvl < hi:
+			lut[lvl] = uint8((hi - lvl) * maxSlot / span)
+		default:
+			lut[lvl] = idxWhite
+		}
+	}
 	return lut
 }

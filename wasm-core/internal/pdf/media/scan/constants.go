@@ -32,7 +32,14 @@ const (
 	minBackgroundRatio = 0.50
 	minForegroundRatio = 0.004
 	maxMidtoneRatio    = 0.24
-	maxPhotoColorRatio = 0.22
+	maxPhotoColorRatio = 0.
+
+	// Порог доли полутонов для выбора между 2-битным (4 цвета) и 4-битным (16 цветов) кодеками.
+	simpleScanMaxMidtone = 0.055
+
+	// Битность палитрового потока для сканов.
+	BitsPerComponent2Bit = 2
+	BitsPerComponent4Bit = 4
 
 	// Пороги определения цветного акцента (общие со слоем упаковки).
 	scanSatLimit   = 15

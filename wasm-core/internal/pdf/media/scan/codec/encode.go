@@ -9,11 +9,6 @@ import (
 	"github.com/ioncode/inni-tools/internal/pdf/media/scan"
 )
 
-const (
-	// BitsPerComponent2Bit задаёт битность компонента для 2-битного индексированного потока.
-	BitsPerComponent2Bit = 2
-)
-
 // EncodeResult содержит готовый для записи в PDF поток Flate-данных и метаданные.
 type EncodeResult struct {
 	Data             []byte
@@ -23,7 +18,7 @@ type EncodeResult struct {
 	Palette          []byte
 }
 
-// Encode выполняет 2-битную палитризацию изображения и сжимает поток в zlib (FlateDecode).
+// Encode выполняет 2-битную или 4-битную палитризацию скана и сжимает поток в zlib (FlateDecode).
 func Encode(img image.Image, analysis scan.Analysis, bestCompression bool) (EncodeResult, error) {
 	if img == nil || !analysis.IsScan {
 		return EncodeResult{}, fmt.Errorf("codec: invalid image or non-scan analysis")
@@ -32,7 +27,14 @@ func Encode(img image.Image, analysis scan.Analysis, bestCompression bool) (Enco
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
 
-	raw, palette := packTwoBitIndexed(img, analysis.Threshold, analysis.AccentRGB, analysis.HasAccent)
+	bpc := analysis.BitsPerComponent
+	var raw, palette []byte
+	if bpc == scan.BitsPerComponent4Bit {
+		raw, palette = packFourBitIndexed(img, analysis)
+	} else {
+		bpc = scan.BitsPerComponent2Bit
+		raw, palette = packTwoBitIndexed(img, analysis)
+	}
 
 	level := zlibCompressionLevel
 	if bestCompression {
@@ -44,10 +46,12 @@ func Encode(img image.Image, analysis scan.Analysis, bestCompression bool) (Enco
 	if err != nil {
 		return EncodeResult{}, fmt.Errorf("codec: zlib init failed: %w", err)
 	}
+
 	if _, err := zw.Write(raw); err != nil {
 		_ = zw.Close()
 		return EncodeResult{}, fmt.Errorf("codec: zlib write failed: %w", err)
 	}
+
 	if err := zw.Close(); err != nil {
 		return EncodeResult{}, fmt.Errorf("codec: zlib close failed: %w", err)
 	}
@@ -56,7 +60,7 @@ func Encode(img image.Image, analysis scan.Analysis, bestCompression bool) (Enco
 		Data:             compressed.Bytes(),
 		Width:            w,
 		Height:           h,
-		BitsPerComponent: BitsPerComponent2Bit,
+		BitsPerComponent: bpc,
 		Palette:          palette,
 	}, nil
 }
