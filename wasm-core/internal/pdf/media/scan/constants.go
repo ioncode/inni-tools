@@ -32,7 +32,7 @@ const (
 	minBackgroundRatio = 0.50
 	minForegroundRatio = 0.001
 	maxMidtoneRatio    = 0.24
-	maxPhotoColorRatio = 0.
+	maxPhotoColorRatio = 0.22
 
 	// Порог доли полутонов для выбора между 2-битным (4 цвета) и 4-битным (16 цветов) кодеками.
 	simpleScanMaxMidtone = 0.055
