@@ -36,16 +36,17 @@ func countDarkSamples(hist [histSize]int, thresh uint8) int {
 // countBands подсчитывает количество сэмплов в трёх зонах яркости относительно порога Отсу:
 // передний план (текст/линии), фон бумаги и переходная полоса полутонов.
 func countBands(hist [histSize]int, otsu uint8) (bgCnt, fgCnt, midCnt int) {
-	lowBand := int(otsu) - otsuBandOffset
-	highBand := int(otsu) + otsuBandOffset
+	cut := int(otsu)
+	lowBand := cut - otsuBandOffset
+	highBand := cut + otsuBandOffset
 
 	for lvl, cnt := range hist {
-		switch {
-		case lvl < lowBand:
+		if lvl < cut {
 			fgCnt += cnt
-		case lvl > highBand:
+		} else {
 			bgCnt += cnt
-		default:
+		}
+		if lvl >= lowBand && lvl <= highBand {
 			midCnt += cnt
 		}
 	}
