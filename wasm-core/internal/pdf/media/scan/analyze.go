@@ -1,6 +1,9 @@
 package scan
 
-import "image"
+import (
+	"fmt"
+	"image"
+)
 
 type Analysis struct {
 	IsScan           bool
@@ -20,6 +23,7 @@ func Analyze(img image.Image) Analysis {
 	step := max(minSampleStep, max(w, h)/targetGridDivisor)
 	stats := collectStats(img, step)
 	if stats.isPhoto() {
+		fmt.Printf("[SCAN DEBUG] rejected by isPhoto: total=%d inksTotal=%d\n", stats.total, stats.inks.total())
 		return Analysis{}
 	}
 
@@ -27,11 +31,15 @@ func Analyze(img image.Image) Analysis {
 	otsu := otsuThreshold(stats.hist, stats.total)
 	isScan, midRatio := evaluateHistogram(stats.hist, stats.total, otsu)
 	if !isScan {
+		fmt.Printf("[SCAN DEBUG] rejected by histogram: total=%d white=%d otsu=%d midRatio=%.4f\n",
+			stats.total, white, otsu, midRatio)
 		return Analysis{}
 	}
 
 	thresh := stats.clampThreshold(white, otsu)
 	if int(white)-int(thresh) < minScanContrast {
+		fmt.Printf("[SCAN DEBUG] rejected by contrast: white=%d otsu=%d thresh=%d diff=%d\n",
+			white, otsu, thresh, int(white)-int(thresh))
 		return Analysis{}
 	}
 
