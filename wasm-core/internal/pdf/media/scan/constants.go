@@ -35,7 +35,7 @@ const (
 	maxPhotoColorRatio = 0.22
 
 	// Порог доли полутонов для выбора между 2-битным (4 цвета) и 4-битным (16 цветов) кодеками.
-	simpleScanMaxMidtone = 0.055
+	simpleScanMaxMidtone = 0.025
 
 	// Битность палитрового потока для сканов.
 	BitsPerComponent2Bit = 2
