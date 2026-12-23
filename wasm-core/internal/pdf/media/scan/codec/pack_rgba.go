@@ -27,7 +27,7 @@ func packRGBA(pix []byte, strideIn int, rect, bounds image.Rectangle, packed []b
 
 		for x := alignedW; x < w; x++ {
 			shift := uint(maxShift2 - (x&maskTwoBit)*bitsTwoBit)
-			dst[byteIdx] |= cls.index(pix[off+chR], pix[off+chG], pix[off+chB]) << shift
+			dst[byteIdx] |= cls.indexLocal(x, y, pix[off+chR], pix[off+chG], pix[off+chB]) << shift
 			off += bytesPerRGBA
 		}
 	}
