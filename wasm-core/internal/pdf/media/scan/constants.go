@@ -43,7 +43,7 @@ const (
 
 	// Пороги определения цветного акцента (общие со слоем упаковки).
 	scanSatLimit   = 15
-	BlueInkMinDiff = 4
+	BlueInkMinDiff = 14
 	MinColorVal    = 45
 	MaxInkLum      = 238
 
