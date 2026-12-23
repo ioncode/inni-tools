@@ -14,8 +14,10 @@ import (
 )
 
 const (
-	minScanMaxDim     = 3200
-	maxModeScanMaxDim = 2400
+	minScanMaxDim      = 3200 // 2-бит (ModeBalanced): ~275 DPI для A4
+	maxModeScanMaxDim  = 2400 // 2-бит (ModeMax):      3200 * 3/4 = 2400 (~205 DPI)
+	minScan4BitMaxDim  = 2000 // 4-бит (ModeBalanced): 3200 * 5/8 = 2000 (~170 DPI)
+	maxModeScan4BitDim = 1500 // 4-бит (ModeMax):      2000 * 3/4 = 1500 (~130 DPI)
 )
 
 // encodeOptions задаёт параметры масштабирования и сжатия изображения.
@@ -145,6 +147,12 @@ func transformAndEncodeScan(img image.Image, maxDim int, bestCompression bool) (
 	scanLimit := minScanMaxDim
 	if bestCompression {
 		scanLimit = maxModeScanMaxDim
+	}
+	if analysis.BitsPerComponent == scan.BitsPerComponent4Bit {
+		scanLimit = minScan4BitMaxDim
+		if bestCompression {
+			scanLimit = maxModeScan4BitDim
+		}
 	}
 
 	scanMaxDim := maxDim
