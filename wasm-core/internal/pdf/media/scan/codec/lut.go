@@ -4,9 +4,6 @@ func buildLumaLUT2Bit(thresh, white uint8, hasAccent bool) [lumaTableSize]uint8 
 	var lut [lumaTableSize]uint8
 	darkCut := max(minLumaVal, int(thresh)-aaLowPad)
 	paperCut := min(int(white)-paperSafePad2Bit, int(thresh)+aaHighPad)
-	if hasAccent {
-		paperCut = min(int(white)-paperSafePad2Bit, int(thresh)+aaLowPad)
-	}
 	for lvl := range lumaTableSize {
 		switch {
 		case lvl >= paperCut:
