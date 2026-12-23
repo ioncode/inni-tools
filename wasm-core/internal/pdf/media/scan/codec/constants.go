@@ -66,12 +66,11 @@ const (
 	minSpan = 1
 
 	// Уточнённые отступы от порога Отсу и яркости бумаги для 2-битного сглаживания.
-	aaLowPad         = 10
-	aaHighPad        = 2
+	aaLowPad         = 6
+	aaHighPad        = 3
 	paperSafePad2Bit = 28
 
-	// Пороги отсечения чёрной и белой точек в 4-битном режиме.
-	blackCutPad4     = 55
+	// Границы отсечения чёрной и белой точек в 4-битном режиме.
 	blackFloor4Bit   = 45
-	paperSafePad4Bit = 6
+	paperSafePad4Bit = 14
 )

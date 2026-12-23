@@ -63,9 +63,10 @@ const (
 	inkBoostMultiplier = 2
 	minInkChannelVal   = 20
 
-	// Границы зоны промежуточных полутоновых заливок между чёрным тонером и белой бумагой.
-	shadeMinLuma       = 115
-	shadeWhitePad      = 35
-	simpleScanMaxShade = 0.045 // Более 4.5% серых заливок — переводим скан в 4 бита (16 цветов)
+	// Параметры поиска плоских серых заливок (карты, диаграммы, плашки) в средних тонах.
+	shadeMinLuma      = 70
+	shadeWhitePad     = 35
+	shadeWindowWidth  = 16
+	simpleScanMaxPeak = 0.025 // Пик > 2.5% пикселей в одном оттенке (окно 16) -> 4 бита
 
 )
