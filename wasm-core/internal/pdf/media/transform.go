@@ -16,8 +16,8 @@ import (
 const (
 	minScanMaxDim      = 3200 // 2-бит (ModeBalanced): ~275 DPI для A4
 	maxModeScanMaxDim  = 2400 // 2-бит (ModeMax):      3200 * 3/4 = 2400 (~205 DPI)
-	minScan4BitMaxDim  = 2000 // 4-бит (ModeBalanced): 3200 * 5/8 = 2000 (~170 DPI)
-	maxModeScan4BitDim = 1500 // 4-бит (ModeMax):      2000 * 3/4 = 1500 (~130 DPI)
+	minScan4BitMaxDim  = 2400 // 4-бит (ModeBalanced): позволяет не ресайзить стандартные сканы и сохранить четкость
+	maxModeScan4BitDim = 1800 // 4-бит (ModeMax)
 )
 
 // encodeOptions задаёт параметры масштабирования и сжатия изображения.
