@@ -14,8 +14,15 @@ type Analysis struct {
 	HasAccent        bool
 }
 
+// Analyze определяет, является ли изображение отсканированным документом,
+// выбирает оптимальную битность (2 или 4 бита), порог бинаризации и акцентный цвет.
 func Analyze(img image.Image) Analysis {
-	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	if img == nil {
+		return Analysis{}
+	}
+
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
 	if w < minScanDim || h < minScanDim {
 		return Analysis{}
 	}
@@ -29,10 +36,10 @@ func Analyze(img image.Image) Analysis {
 
 	white := findPercentile(stats.hist, stats.total, paperPercentile)
 	otsu := otsuThreshold(stats.hist, stats.total)
-	isScan, midRatio := evaluateHistogram(stats.hist, stats.total, otsu)
+	isScan, midRatio, shadeRatio := evaluateHistogram(stats.hist, stats.total, otsu, white)
 	if !isScan {
-		fmt.Printf("[SCAN DEBUG] rejected by histogram: total=%d white=%d otsu=%d midRatio=%.4f\n",
-			stats.total, white, otsu, midRatio)
+		fmt.Printf("[SCAN DEBUG] rejected by histogram: total=%d white=%d otsu=%d midRatio=%.4f shadeRatio=%.4f\n",
+			stats.total, white, otsu, midRatio, shadeRatio)
 		return Analysis{}
 	}
 
@@ -43,20 +50,18 @@ func Analyze(img image.Image) Analysis {
 		return Analysis{}
 	}
 
-	dark := countDarkSamples(stats.hist, thresh)
-	accent, hasAccent := stats.inks.resolve(dark)
-
+	accent, hasAccent := stats.inks.resolve(stats.total)
 	bpc := BitsPerComponent2Bit
-	if midRatio > simpleScanMaxMidtone {
+	if midRatio > simpleScanMaxMidtone || shadeRatio > simpleScanMaxShade {
 		bpc = BitsPerComponent4Bit
 	}
 
 	return Analysis{
 		IsScan:           true,
+		BitsPerComponent: bpc,
 		Threshold:        thresh,
 		AccentRGB:        accent,
 		WhiteLevel:       white,
 		HasAccent:        hasAccent,
-		BitsPerComponent: bpc,
 	}
 }
