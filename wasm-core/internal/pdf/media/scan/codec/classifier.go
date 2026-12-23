@@ -38,6 +38,9 @@ func (c *pixelClassifier) indexLocal(x, y int, r, g, b uint8) uint8 {
 	if lum < c.darkCut {
 		return idxBlack
 	}
+	if int(lum) >= int(c.paper)-paperSafePad2Bit {
+		return idxWhite
+	}
 	if c.integral == nil {
 		return c.lut[lum]
 	}
