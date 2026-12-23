@@ -16,9 +16,9 @@ func packRGBA(pix []byte, strideIn int, rect, bounds image.Rectangle, packed []b
 
 		for x := 0; x < alignedW; x += pxPerByte2 {
 			i0 := cls.indexLocal(x, y, pix[off+chR], pix[off+chG], pix[off+chB])
-			i1 := cls.indexLocal(x, y, pix[off+pxBytes1+chR], pix[off+pxBytes1+chG], pix[off+pxBytes1+chB])
-			i2 := cls.indexLocal(x, y, pix[off+pxBytes2+chR], pix[off+pxBytes2+chG], pix[off+pxBytes2+chB])
-			i3 := cls.indexLocal(x, y, pix[off+pxBytes3+chR], pix[off+pxBytes3+chG], pix[off+pxBytes3+chB])
+			i1 := cls.indexLocal(x+pxOffset1, y, pix[off+pxBytes1+chR], pix[off+pxBytes1+chG], pix[off+pxBytes1+chB])
+			i2 := cls.indexLocal(x+pxOffset2, y, pix[off+pxBytes2+chR], pix[off+pxBytes2+chG], pix[off+pxBytes2+chB])
+			i3 := cls.indexLocal(x+pxOffset3, y, pix[off+pxBytes3+chR], pix[off+pxBytes3+chG], pix[off+pxBytes3+chB])
 
 			dst[byteIdx] = (i0 << shiftPx0) | (i1 << shiftPx1) | (i2 << shiftPx2) | (i3 << shiftPx3)
 			byteIdx++
