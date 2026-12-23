@@ -14,7 +14,7 @@ func packGeneric(img image.Image, packed []byte, stride int, cls *pixelClassifie
 		for x := range w {
 			r, g, b := scan.ExtractRGB(img, bounds.Min.X+x, srcY)
 			shift := uint(maxShift2 - (x&maskTwoBit)*bitsTwoBit)
-			packed[rowStart+(x/pxPerByte2)] |= cls.index(r, g, b) << shift
+			packed[rowStart+(x/pxPerByte2)] |= cls.indexLocal(x, y, r, g, b) << shift
 		}
 	}
 }
@@ -40,7 +40,8 @@ func packTwoBitIndexed(img image.Image, analysis scan.Analysis) ([]byte, []byte)
 	b := img.Bounds()
 	stride := (b.Dx() + pxPerByte2 - minLumaSpan) / pxPerByte2
 	packed := make([]byte, stride*b.Dy())
-	cls := newPixelClassifier(scan.BitsPerComponent2Bit, analysis.Threshold, analysis.WhiteLevel, analysis.HasAccent)
+	integral := buildLumaIntegral(img)
+	cls := newPixelClassifier(scan.BitsPerComponent2Bit, analysis.Threshold, analysis.WhiteLevel, analysis.HasAccent, &integral)
 
 	switch src := img.(type) {
 	case *image.RGBA:
@@ -60,7 +61,7 @@ func packFourBitIndexed(img image.Image, analysis scan.Analysis) ([]byte, []byte
 	b := img.Bounds()
 	stride := (b.Dx() + pxPerByte4 - minLumaSpan) / pxPerByte4
 	packed := make([]byte, stride*b.Dy())
-	cls := newPixelClassifier(scan.BitsPerComponent4Bit, analysis.Threshold, analysis.WhiteLevel, analysis.HasAccent)
+	cls := newPixelClassifier(scan.BitsPerComponent4Bit, analysis.Threshold, analysis.WhiteLevel, analysis.HasAccent, nil)
 
 	switch src := img.(type) {
 	case *image.RGBA:

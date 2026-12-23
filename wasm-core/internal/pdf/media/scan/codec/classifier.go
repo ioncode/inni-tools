@@ -4,13 +4,15 @@ import "github.com/ioncode/inni-tools/internal/pdf/media/scan"
 
 type pixelClassifier struct {
 	lut       [lumaTableSize]uint8
+	integral  *lumaIntegral
 	bits      int
 	cut       uint8
+	darkCut   uint8
 	paper     uint8
 	hasAccent bool
 }
 
-func newPixelClassifier(bits int, cut, paper uint8, hasAccent bool) pixelClassifier {
+func newPixelClassifier(bits int, cut, paper uint8, hasAccent bool, integral *lumaIntegral) pixelClassifier {
 	var lut [lumaTableSize]uint8
 	if bits == scan.BitsPerComponent4Bit {
 		lut = buildLumaLUT4Bit(paper, hasAccent)
@@ -19,11 +21,46 @@ func newPixelClassifier(bits int, cut, paper uint8, hasAccent bool) pixelClassif
 	}
 	return pixelClassifier{
 		lut:       lut,
+		integral:  integral,
 		bits:      bits,
 		cut:       cut,
+		darkCut:   uint8(max(minLumaVal, int(cut)-aaLowPad)),
 		paper:     paper,
 		hasAccent: hasAccent,
 	}
+}
+
+func (c *pixelClassifier) indexLocal(x, y int, r, g, b uint8) uint8 {
+	lum := scan.CalcLuma(r, g, b)
+	if c.hasAccent && c.isAccentPixel(r, g, b, lum) {
+		return c.accentSlot(lum)
+	}
+	if lum < c.darkCut {
+		return idxBlack
+	}
+	if c.integral == nil {
+		return c.lut[lum]
+	}
+
+	diff := int(c.integral.localMean(x, y)) - int(lum)
+	switch {
+	case diff >= localBlackDiff:
+		return idxBlack
+	case diff >= localGrayDiff:
+		return idxDarkGray
+	default:
+		return idxWhite
+	}
+}
+
+func (c *pixelClassifier) isAccentPixel(r, g, b, lum uint8) bool {
+	if lum <= minInkLum || lum >= scan.MaxInkLum {
+		return false
+	}
+	hi := max(r, max(g, b))
+	lo := min(r, min(g, b))
+	return (int(hi)-int(lo) > packSatLimit && hi > scan.MinColorVal) ||
+		(b > r && b >= g && int(b)-int(r) >= scan.BlueInkMinDiff)
 }
 
 func (c *pixelClassifier) index(r, g, b uint8) uint8 {
