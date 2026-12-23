@@ -11,9 +11,11 @@ type pixelClassifier struct {
 }
 
 func newPixelClassifier(bits int, cut, paper uint8, hasAccent bool) pixelClassifier {
-	lut := buildLumaLUT2Bit(cut, paper, hasAccent)
+	var lut [lumaTableSize]uint8
 	if bits == scan.BitsPerComponent4Bit {
-		lut = buildLumaLUT4Bit(cut, paper, hasAccent)
+		lut = buildLumaLUT4Bit(paper, hasAccent)
+	} else {
+		lut = buildLumaLUT2Bit(cut, paper, hasAccent)
 	}
 	return pixelClassifier{
 		lut:       lut,
