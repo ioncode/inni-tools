@@ -36,10 +36,10 @@ func Analyze(img image.Image) Analysis {
 
 	white := findPercentile(stats.hist, stats.total, paperPercentile)
 	otsu := otsuThreshold(stats.hist, stats.total)
-	isScan, midRatio, shadeRatio := evaluateHistogram(stats.hist, stats.total, otsu, white)
+	isScan, midRatio, peakShadeRatio := evaluateHistogram(stats.hist, stats.total, otsu, white)
 	if !isScan {
-		fmt.Printf("[SCAN DEBUG] rejected by histogram: total=%d white=%d otsu=%d midRatio=%.4f shadeRatio=%.4f\n",
-			stats.total, white, otsu, midRatio, shadeRatio)
+		fmt.Printf("[SCAN DEBUG] rejected by histogram: total=%d white=%d otsu=%d midRatio=%.4f peakShade=%.4f\n",
+			stats.total, white, otsu, midRatio, peakShadeRatio)
 		return Analysis{}
 	}
 
@@ -52,7 +52,7 @@ func Analyze(img image.Image) Analysis {
 
 	accent, hasAccent := stats.inks.resolve(stats.total)
 	bpc := BitsPerComponent2Bit
-	if midRatio > simpleScanMaxMidtone || shadeRatio > simpleScanMaxShade {
+	if midRatio > simpleScanMaxMidtone || peakShadeRatio > simpleScanMaxPeak {
 		bpc = BitsPerComponent4Bit
 	}
 

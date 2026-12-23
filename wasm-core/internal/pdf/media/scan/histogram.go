@@ -23,25 +23,23 @@ func countDarkSamples(hist [histSize]int, thresh uint8) int {
 }
 
 // evaluateHistogram проверяет профиль гистограммы и возвращает флаг скана,
-// долю полутонов у порога Отсу и долю промежуточных серых заливок.
-func evaluateHistogram(hist [histSize]int, total int, otsu, white uint8) (isScan bool, midRatio, shadeRatio float64) {
-	bgCnt, fgCnt, midCnt, shadeCnt := countBands(hist, otsu, white)
+// долю полутонов у порога Отсу и максимальный локальный пик серых заливок.
+func evaluateHistogram(hist [histSize]int, total int, otsu, white uint8) (isScan bool, midRatio, peakShadeRatio float64) {
+	bgCnt, fgCnt, midCnt := countBands(hist, otsu)
+	peakCnt := maxShadeWindow(hist, white)
 	totF := float64(total)
 	midRatio = float64(midCnt) / totF
-	shadeRatio = float64(shadeCnt) / totF
+	peakShadeRatio = float64(peakCnt) / totF
 	isScan = float64(bgCnt)/totF >= minBackgroundRatio &&
 		float64(fgCnt)/totF >= minForegroundRatio &&
 		midRatio <= maxMidtoneRatio
-	return isScan, midRatio, shadeRatio
+	return isScan, midRatio, peakShadeRatio
 }
 
-// countBands подсчитывает сэмплы в четырёх зонах яркости:
-// фон бумаги, передний план (текст), узкая полоса у порога Отсу и широкая зона серых заливок.
-func countBands(hist [histSize]int, otsu, white uint8) (bgCnt, fgCnt, midCnt, shadeCnt int) {
+func countBands(hist [histSize]int, otsu uint8) (bgCnt, fgCnt, midCnt int) {
 	cut := int(otsu)
 	lowBand := cut - otsuBandOffset
 	highBand := cut + otsuBandOffset
-	shadeHigh := max(shadeMinLuma+1, int(white)-shadeWhitePad)
 
 	for lvl, cnt := range hist {
 		if lvl < cut {
@@ -52,9 +50,25 @@ func countBands(hist [histSize]int, otsu, white uint8) (bgCnt, fgCnt, midCnt, sh
 		if lvl >= lowBand && lvl <= highBand {
 			midCnt += cnt
 		}
-		if lvl >= shadeMinLuma && lvl <= shadeHigh {
-			shadeCnt += cnt
+	}
+	return bgCnt, fgCnt, midCnt
+}
+
+func maxShadeWindow(hist [histSize]int, white uint8) int {
+	hi := int(white) - shadeWhitePad
+	if hi-shadeMinLuma < shadeWindowWidth {
+		return 0
+	}
+	winSum := 0
+	for i := shadeMinLuma; i < shadeMinLuma+shadeWindowWidth; i++ {
+		winSum += hist[i]
+	}
+	best := winSum
+	for i := shadeMinLuma + shadeWindowWidth; i <= hi; i++ {
+		winSum += hist[i] - hist[i-shadeWindowWidth]
+		if winSum > best {
+			best = winSum
 		}
 	}
-	return bgCnt, fgCnt, midCnt, shadeCnt
+	return best
 }
