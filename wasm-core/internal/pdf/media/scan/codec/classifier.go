@@ -36,7 +36,7 @@ func (c *pixelClassifier) index(r, g, b uint8) uint8 {
 	lo := min(r, min(g, b))
 	isColor := (int(hi)-int(lo) > packSatLimit && hi > scan.MinColorVal) ||
 		(b > r && b >= g && int(b)-int(r) >= scan.BlueInkMinDiff)
-	if isColor && lum < scan.MaxInkLum {
+	if isColor && lum > minInkLum && lum < scan.MaxInkLum {
 		return c.accentSlot(lum)
 	}
 	return c.lut[lum]
