@@ -49,9 +49,9 @@ func packYCbCr(src *image.YCbCr, packed []byte, stride int, cls *pixelClassifier
 			r3, g3, b3 := color.YCbCrToRGB(src.Y[yBase+sx3], src.Cb[c3], src.Cr[c3])
 
 			dst[byteIdx] = (cls.indexLocal(x, y, r0, g0, b0) << shiftPx0) |
-				(cls.indexLocal(x, y, r1, g1, b1) << shiftPx1) |
-				(cls.indexLocal(x, y, r2, g2, b2) << shiftPx2) |
-				(cls.indexLocal(x, y, r3, g3, b3) << shiftPx3)
+				(cls.indexLocal(x+pxOffset1, y, r1, g1, b1) << shiftPx1) |
+				(cls.indexLocal(x+pxOffset2, y, r2, g2, b2) << shiftPx2) |
+				(cls.indexLocal(x+pxOffset3, y, r3, g3, b3) << shiftPx3)
 			byteIdx++
 		}
 
@@ -60,7 +60,7 @@ func packYCbCr(src *image.YCbCr, packed []byte, stride int, cls *pixelClassifier
 			cOff := cBase + (sx >> xShift)
 			r, g, bl := color.YCbCrToRGB(src.Y[yBase+sx], src.Cb[cOff], src.Cr[cOff])
 			shift := uint(maxShift2 - (x&maskTwoBit)*bitsTwoBit)
-			dst[byteIdx] |= cls.index(r, g, bl) << shift
+			dst[byteIdx] |= cls.indexLocal(x, y, r, g, bl) << shift
 		}
 	}
 }
