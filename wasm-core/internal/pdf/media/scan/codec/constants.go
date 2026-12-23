@@ -72,5 +72,6 @@ const (
 
 	// Пороги отсечения чёрной и белой точек в 4-битном режиме.
 	blackCutPad4     = 55
-	paperSafePad4Bit = 10
+	blackFloor4Bit   = 45
+	paperSafePad4Bit = 6
 )

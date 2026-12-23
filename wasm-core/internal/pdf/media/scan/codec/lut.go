@@ -19,14 +19,15 @@ func buildLumaLUT2Bit(thresh, white uint8, hasAccent bool) [lumaTableSize]uint8 
 	return lut
 }
 
-func buildLumaLUT4Bit(thresh, white uint8, hasAccent bool) [lumaTableSize]uint8 {
+// buildLumaLUT4Bit формирует таблицу из 256 записей для квантования яркости в 4-битную шкалу (0..15).
+func buildLumaLUT4Bit(white uint8, hasAccent bool) [lumaTableSize]uint8 {
 	var lut [lumaTableSize]uint8
 	maxSlot := maxIndex4Bit
 	if hasAccent {
 		maxSlot = idxAccentBase4 - minLumaSpan
 	}
 
-	lo := max(minLumaVal, int(thresh)-blackCutPad4)
+	lo := blackFloor4Bit
 	hi := max(lo+minLumaSpan, int(white)-paperSafePad4Bit)
 	span := hi - lo
 
