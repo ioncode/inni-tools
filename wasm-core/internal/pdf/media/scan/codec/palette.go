@@ -12,21 +12,24 @@ const (
 // buildPalette2Bit формирует динамическую 2-битную палитру (12 байт) на основе параметров скана.
 func buildPalette2Bit(thresh, white uint8, accent [scan.RGBCount]uint8, hasAccent bool) []byte {
 	pal := make([]byte, paletteSize2Bit*scan.RGBCount)
-
-	darkGray := uint8(max(int(palBlack), int(thresh)-aaLowPad/halfDivisor))
 	setPaletteRGB(pal, idxWhite, palWhite, palWhite, palWhite)
-	setPaletteRGB(pal, idxDarkGray, darkGray, darkGray, darkGray)
 	setPaletteRGB(pal, idxBlack, palBlack, palBlack, palBlack)
 
 	if hasAccent {
+		// При наличии акцента остаётся один серый слот — делаем его насыщенным (середина между чёрным и порогом),
+		// чтобы бледные логотипы (грузовик) и тонкие линии не терялись.
+		midGray := uint8((int(palBlack) + int(thresh)) / halfDivisor)
+		setPaletteRGB(pal, idxDarkGray, midGray, midGray, midGray)
 		setPaletteRGB(pal, idxAccentGray, accent[chR], accent[chG], accent[chB])
 		return pal
 	}
 
+	darkGray := uint8(max(int(palBlack), int(thresh)-aaLowPad/halfDivisor))
 	lightGray := uint8((int(thresh) + int(white)) / halfDivisor)
 	if lightGray <= darkGray {
 		lightGray = uint8(min(int(palWhite), int(darkGray)+(int(palWhite)-int(darkGray))/thirdDivisor))
 	}
+	setPaletteRGB(pal, idxDarkGray, darkGray, darkGray, darkGray)
 	setPaletteRGB(pal, idxAccentGray, lightGray, lightGray, lightGray)
 	return pal
 }
