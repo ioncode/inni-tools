@@ -69,7 +69,8 @@ const (
 	// Сбалансированные отступы для 2-битного режима (плотный текст + сохранение бледных водяных знаков).
 	aaLowPad         = 6
 	aaHighPad        = 24
-	paperSafePad2Bit = 16
+	paperSafePad2Bit = 12
+	minDespeckleSide = 3
 
 	// Границы отсечения чёрной и белой точек в 4-битном режиме.
 	blackFloor4Bit   = 85

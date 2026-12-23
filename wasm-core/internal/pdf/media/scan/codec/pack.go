@@ -53,7 +53,7 @@ func packTwoBitIndexed(img image.Image, analysis scan.Analysis) ([]byte, []byte)
 	default:
 		packGeneric(img, packed, stride, &cls)
 	}
-
+	despeckle2Bit(packed, stride, b.Dx(), b.Dy())
 	return packed, buildPalette2Bit(analysis.Threshold, analysis.WhiteLevel, analysis.AccentRGB, analysis.HasAccent)
 }
 
